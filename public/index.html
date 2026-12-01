@@ -1512,5 +1512,803 @@ refreshAll();
 
   window.renderExactChromeMenus();
 </script>
-</body>
+
+
+
+<script>
+(function(){
+  const HIDE_FOR_STAFF=["Visa / Immigration Application Form","Application Progress Tracker & Officer Review","Supporting Documents (Upload / Re-upload & Verification)","Duration of Stay Calculator (UK / SG / TW)","Automated Email Notification Outbox (Synced with Bell Alerts)","Security & Audit System Logs"];
+  function toggleOtherSections(isStaff){
+    document.querySelectorAll("section, div, form, article, main > div").forEach(el=>{
+      if(el.id==="vas-admin-portal"||el.closest("#vas-admin-portal"))return;
+      const txt=(el.innerText||"").trim();
+      if(txt.length>2500)return;
+      const matched=HIDE_FOR_STAFF.some(t=>txt.startsWith(t));
+      if(matched){el.style.display=isStaff?"none":"";}
+    });
+  }
+  function detectStaff(){
+    for(let i=0;i<localStorage.length;i++){
+      try{
+        const v=JSON.parse(localStorage.getItem(localStorage.key(i)));
+        if(v&&typeof v==="object"){
+          const u=v.user||v;
+          if(u&&["admin","officer"].includes(String(u.role||"").toLowerCase()))return u;
+        }
+      }catch(_){}
+    }
+    const txt=document.body?document.body.innerText:"";
+    const m=txt.match(/Logged in as\s+([^\s(]+)\s*\((ADMIN|OFFICER)\)\s*[—-]\s*([^\s\n]+)/i);
+    if(m)return{username:m[1],role:m[2].toLowerCase(),email:m[3]};
+    return null;
+  }
+  async function loadList(user){
+    const listEl=document.getElementById("admin-app-list");
+    const statsEl=document.getElementById("admin-stats");
+    const filter=document.getElementById("admin-status-filter").value;
+    if(!listEl)return;
+    try{
+      const r=await fetch("/api/admin/applications",{headers:{"x-user-role":user.role}});
+      const d=await r.json();
+      if(!r.ok)throw new Error(d.error||"Failed to load");
+      const all=d.applications||[];
+      const approved=all.filter(a=>String(a.status).toLowerCase()==="approved").length;
+      const pending=all.length-approved;
+      statsEl.innerHTML="<span style=\"padding:6px 12px;background:#f6f8fa;border-radius:8px;\">Total: <strong>"+all.length+"</strong></span><span style=\"padding:6px 12px;background:#fff8c5;border-radius:8px;\">Unapproved / Pending: <strong>"+pending+"</strong></span><span style=\"padding:6px 12px;background:#dafbe1;border-radius:8px;\">Approved: <strong>"+approved+"</strong></span>";
+      const items=all.filter(a=>filter==="ALL"?true:(filter==="Pending"?String(a.status).toLowerCase()!=="approved":String(a.status).toLowerCase()===filter.toLowerCase()));
+      if(!items.length){listEl.innerHTML="<p style=\"color:#57606a;\">No applications found.</p>";return;}
+      window.__vasDocs=items.map(a=>a.documents||[]);
+      listEl.innerHTML=items.map((a,idx)=>{
+        const u=a.userInfo||{};
+        const docs=a.documents||[];
+        const infoLine=["Passport: "+(a.passportNumber||a.passport||"-"),"Age: "+(a.age||"-"),"School/Org: "+(a.hostInstitution||a.school||a.university||"-"),"Country: "+(a.destinationCountry||a.destination||a.country||"-")].join(" | ");
+        return "<div style=\"border:1px solid #d0d7de;border-radius:10px;padding:14px;margin-bottom:12px;background:#fafbfc;\"><div style=\"display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;\"><div><strong>"+(a.fullName||u.username||"Applicant")+"</strong> ("+(u.email||a.email||"N/A")+")<div style=\"font-size:13px;color:#424a53;margin-top:3px;\">"+infoLine+"</div><div style=\"font-size:12px;color:#57606a;margin-top:2px;\">Address: "+(a.currentAddress||u.address||"-")+" | Visa: "+(a.visaType||"-")+"</div></div><div><span style=\"padding:4px 10px;border-radius:999px;font-size:12px;background:#dbeafe;color:#1e40af;\">Status: <strong>"+(a.status||"Pending")+"</strong></span></div></div><div style=\"margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;\"><button onclick=\"window.__openDocs("+idx+")\" style=\"padding:6px 10px;border-radius:6px;border:1px solid #ccc;background:#fff;cursor:pointer;\">View Documents ("+docs.length+")</button><select id=\"st-"+a._id+"\" style=\"padding:6px 8px;border-radius:6px;border:1px solid #ccc;\"><option value=\"Pending\""+(a.status==="Pending"?" selected":"")+">Pending</option><option value=\"Under Review\""+(a.status==="Under Review"?" selected":"")+">Under Review</option><option value=\"Approved\""+(a.status==="Approved"?" selected":"")+">Approved</option><option value=\"Rejected\""+(a.status==="Rejected"?" selected":"")+">Rejected</option></select><input id=\"rm-"+a._id+"\" type=\"text\" placeholder=\"Officer Remark\" value=\""+(a.remarks||"")+"\" style=\"padding:6px 8px;border-radius:6px;border:1px solid #ccc;min-width:160px;\" /><button onclick=\"window.__saveStatus('"+a._id+"','"+user.role+"','"+(user.email||"admin@vas.gov.hk")+"')\" style=\"padding:6px 12px;border-radius:6px;border:none;background:#1f6feb;color:#fff;cursor:pointer;\">Update Status</button></div></div>";
+      }).join("");
+    }catch(e){listEl.innerHTML="<p style=\"color:#cf222e;\">Error: "+e.message+"</p>";}
+  }
+  window.__openDocs=(idx)=>{
+    const docs=(window.__vasDocs&&window.__vasDocs[idx])||[];
+    const modal=document.getElementById("admin-doc-modal");
+    const body=document.getElementById("admin-doc-content");
+    body.innerHTML=docs.length?docs.map(d=>"<div style=\"border-bottom:1px solid #eee;padding:10px 0;\"><div><strong>"+(d.fileName||d.filename||d.name||d.docType||"Document")+"</strong></div><div style=\"font-size:12px;color:#57606a;\">Type: "+(d.docType||d.type||"-")+" | Verified: "+(d.verified||d.status||"Pending")+"</div>"+((d.fileUrl||d.url||d.path)?"<a href=\""+(d.fileUrl||d.url||d.path)+"\" target=\"_blank\">Open / Preview Document</a>":"<span style=\"font-size:12px;color:#888;\">No file URL</span>")+"</div>").join(""):"<p>No documents uploaded.</p>";
+    modal.style.display="flex";
+  };
+  window.__saveStatus=async(id,role,actorEmail)=>{
+    const status=document.getElementById("st-"+id).value;
+    const remarks=document.getElementById("rm-"+id).value;
+    const r=await fetch("/api/admin/applications/"+id+"/status",{method:"PATCH",headers:{"Content-Type":"application/json","x-user-role":role},body:JSON.stringify({status,remarks,actorEmail})});
+    const d=await r.json();
+    if(r.ok){const u=detectStaff();if(u)await loadList(u);}else{alert(d.error||"Update failed");}
+  };
+  setInterval(()=>{
+    const user=detectStaff();
+    const elId="vas-admin-portal";
+    toggleOtherSections(Boolean(user));
+    if(!user){const old=document.getElementById(elId);if(old)old.remove();return;}
+    if(document.getElementById(elId))return;
+    const box=document.createElement("section");
+    box.id=elId;
+    box.style.cssText="max-width:1160px;margin:16px auto;padding:20px;background:#fff;border:2px solid #1f6feb;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);font-family:sans-serif;";
+    box.innerHTML="<div style=\"display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;\"><div><h2 style=\"margin:0;font-size:20px;color:#0969da;\">Immigration Officer / Admin Review Dashboard</h2><small style=\"color:#57606a;\">Signed in as "+(user.email||user.username)+" ("+user.role.toUpperCase()+")</small></div><div style=\"display:flex;gap:8px;\"><select id=\"admin-status-filter\" style=\"padding:6px 10px;border-radius:6px;border:1px solid #ccc;\"><option value=\"ALL\">All Applications</option><option value=\"Pending\">Unapproved / Pending</option><option value=\"Approved\">Approved</option><option value=\"Rejected\">Rejected</option></select><button id=\"admin-refresh-btn\" style=\"padding:6px 12px;border-radius:6px;border:none;background:#1f6feb;color:#fff;cursor:pointer;\">Refresh</button></div></div><div id=\"admin-stats\" style=\"display:flex;gap:12px;margin-bottom:14px;font-size:14px;\"></div><div id=\"admin-app-list\">Loading applications...</div><div id=\"admin-doc-modal\" style=\"display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;\"><div style=\"background:#fff;padding:20px;border-radius:10px;max-width:720px;width:92%;max-height:85vh;overflow:auto;\"><div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;\"><h3 style=\"margin:0;\">Uploaded Documents</h3><button id=\"close-doc-modal\" style=\"padding:4px 10px;cursor:pointer;\">Close</button></div><div id=\"admin-doc-content\"></div></div></div>";
+    const header=document.querySelector("header, nav");
+    if(header&&header.parentNode){header.parentNode.insertBefore(box,header.nextSibling);}else{document.body.prepend(box);}
+    document.getElementById("close-doc-modal").onclick=()=>{document.getElementById("admin-doc-modal").style.display="none";};
+    document.getElementById("admin-status-filter").onchange=()=>loadList(user);
+    document.getElementById("admin-refresh-btn").onclick=()=>loadList(user);
+    loadList(user);
+  },700);
+})();
+</script>
+
+<script>
+(function(){
+  function getLoginInfo(){
+    for(let i=0;i<localStorage.length;i++){
+      try{
+        const v=JSON.parse(localStorage.getItem(localStorage.key(i)));
+        if(v&&typeof v==="object"){
+          const u=v.user||v;
+          if(u&&(u.email||u.username||u._id||u.id))return u;
+        }
+      }catch(_){}
+    }
+    const txt=document.body?document.body.innerText:"";
+    const m=txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+    if(m)return{username:m[1],role:m[2].toLowerCase(),email:m[3]};
+    return null;
+  }
+  setInterval(()=>{
+    const u=getLoginInfo();
+    if(!u)return;
+    const label=u.email||u.username||"";
+    const val=u._id||u.id||u.email||u.username||"";
+    if(!label)return;
+    document.querySelectorAll("label, div, span, p, td, th").forEach(lbl=>{
+      if(lbl.children.length>0)return;
+      if((lbl.textContent||"").trim()!=="Applicant Account")return;
+      const parent=lbl.parentElement;
+      if(!parent)return;
+      const sel=parent.querySelector("select")||(parent.parentElement&&parent.parentElement.querySelector("select"));
+      if(!sel)return;
+      sel.disabled=false;
+      if(sel.options.length===0||![...sel.options].some(o=>o.text===label||o.value===val)){
+        const opt=new Option(label,val,true,true);
+        sel.add(opt);
+      }
+      if(!sel.value)sel.value=val;
+    });
+  },500);
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__vasFetchPatched) return;
+  window.__vasFetchPatched = true;
+  function getUserObj(){
+    for (let i = 0; i < localStorage.length; i++) {
+      try {
+        const v = JSON.parse(localStorage.getItem(localStorage.key(i)));
+        if (v && typeof v === 'object') {
+          const u = v.user || v;
+          if (u && (u._id || u.id || u.email || u.username)) return u;
+        }
+      } catch (_) {}
+    }
+    const txt = document.body ? document.body.innerText : '';
+    const m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+    if (m) return { username: m[1], role: m[2].toLowerCase(), email: m[3] };
+    return null;
+  }
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(url, opts = {}) {
+    if (String(url).includes('/applications') && opts && typeof opts.body === 'string') {
+      try {
+        const payload = JSON.parse(opts.body);
+        const u = getUserObj() || {};
+        if (!payload.userId) payload.userId = u._id || u.id || u.email || u.username || '';
+        if (!payload.targetCountry) payload.targetCountry = payload.destinationCountry || payload.country || 'United Kingdom (UK)';
+        if (!payload.visaType) payload.visaType = payload.visa_type || 'Student Visa';
+        if (!payload.applicantDetails) {
+          payload.applicantDetails = {
+            fullName: payload.fullName || u.username || 'Applicant',
+            age: payload.age || '',
+            passportNumber: payload.passportNumber || '',
+            passportExpiry: payload.passportExpiry || '',
+            currentAddress: payload.currentAddress || u.address || '',
+            hostInstitution: payload.hostInstitution || '',
+            accommodationAddress: payload.accommodationAddress || ''
+          };
+        }
+        opts.body = JSON.stringify(payload);
+      } catch (_) {}
+    }
+    return origFetch(url, opts);
+  };
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__vasFormDataPatched) return;
+  window.__vasFormDataPatched = true;
+  function getLoggedUser(){
+    const txt = document.body ? document.body.innerText : '';
+    const m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+    if (m) return { username: m[1], role: m[2].toLowerCase(), email: m[3] };
+    return null;
+  }
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(url, opts = {}) {
+    if (String(url).includes('/applications') && opts && opts.body instanceof FormData) {
+      const u = getLoggedUser() || {};
+      if (!opts.body.get('userId') && (u.email || u.username)) {
+        opts.body.set('userId', u.email || u.username);
+      }
+    }
+    return origFetch(url, opts);
+  };
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__vasConfirmViewAdded) return;
+  window.__vasConfirmViewAdded = true;
+
+  function showSubmittedPage(summaryText) {
+    let view = document.getElementById('vas-submitted-confirmation');
+    if (!view) {
+      view = document.createElement('div');
+      view.id = 'vas-submitted-confirmation';
+      view.style.cssText = 'position:fixed;inset:0;background:#f4f6f9;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;font-family:sans-serif;';
+      view.innerHTML = `
+        <div style="max-width:560px;width:100%;background:#ffffff;border:1px solid #d0d7de;border-radius:14px;padding:32px;box-shadow:0 10px 30px rgba(0,0,0,0.08);text-align:center;">
+          <div style="width:52px;height:52px;line-height:52px;border-radius:50%;background:#dafbe1;color:#1a7f37;font-size:26px;margin:0 auto 16px;">✓</div>
+          <h2 style="margin:0 0 10px;font-size:24px;color:#1f2328;">Application Submitted</h2>
+          <p style="margin:0 0 18px;font-size:15px;color:#424a53;line-height:1.6;">
+            已完成申請（Application Completed &amp; Email Alert Triggered）。你的申請資料已送出並同步更新通知中心。
+          </p>
+          <div id="vas-confirm-detail" style="background:#f6f8fa;border-radius:8px;padding:12px 14px;font-size:13px;color:#57606a;margin-bottom:24px;text-align:left;word-break:break-word;"></div>
+          <button id="vas-back-to-form-btn" type="button" style="padding:10px 22px;font-size:15px;border-radius:8px;border:none;background:#0969da;color:#ffffff;cursor:pointer;">
+            返回申請頁面（Back to Application）
+          </button>
+        </div>
+      `;
+      document.body.appendChild(view);
+      document.getElementById('vas-back-to-form-btn').addEventListener('click', () => {
+        view.style.display = 'none';
+      });
+    }
+    const detailEl = document.getElementById('vas-confirm-detail');
+    if (detailEl) {
+      detailEl.textContent = summaryText || 'Status: Submitted | Email Alert: Sent';
+    }
+    view.style.display = 'flex';
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button, input[type="submit"], a');
+    if (!btn) return;
+    const label = (btn.innerText || btn.value || '').trim();
+    if (/submit application/i.test(label)) {
+      setTimeout(() => {
+        const alertOpen = document.querySelector('[role="alertdialog"], .modal.show');
+        if (alertOpen) return;
+        const form = btn.closest('form') || document;
+        const nameInput = form.querySelector('input[placeholder*="Law Wan In"], input[name*="fullName"]');
+        const countrySelect = form.querySelector('select');
+        const summary = [
+          nameInput && nameInput.value ? 'Applicant: ' + nameInput.value : '',
+          countrySelect && countrySelect.value ? 'Destination: ' + countrySelect.value : '',
+          'Email Notification: Triggered'
+        ].filter(Boolean).join('  |  ');
+        showSubmittedPage(summary);
+      }, 600);
+    }
+  }, true);
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__vasDetailModalReady) return;
+  window.__vasDetailModalReady = true;
+
+  function ensureDetailModal() {
+    if (document.getElementById('vas-app-detail-modal')) return;
+    const m = document.createElement('div');
+    m.id = 'vas-app-detail-modal';
+    m.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:10001;align-items:center;justify-content:center;padding:16px;font-family:sans-serif;';
+    m.innerHTML = `
+      <div style="background:#fff;border-radius:12px;max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:22px;box-shadow:0 12px 32px rgba(0,0,0,0.2);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e5e7eb;padding-bottom:12px;margin-bottom:14px;">
+          <h3 id="vas-detail-title" style="margin:0;font-size:18px;">Application Details</h3>
+          <button id="vas-close-detail-btn" type="button" style="padding:5px 12px;border-radius:6px;border:1px solid #d0d7de;background:#f6f8fa;cursor:pointer;">Close</button>
+        </div>
+        <div id="vas-detail-body" style="font-size:14px;line-height:1.6;color:#1f2328;"></div>
+      </div>
+    `;
+    document.body.appendChild(m);
+    document.getElementById('vas-close-detail-btn').onclick = () => {
+      m.style.display = 'none';
+    };
+  }
+
+  window.__openAppDetail = function(idx) {
+    ensureDetailModal();
+    const apps = window.__vasAppsList || [];
+    const a = apps[idx];
+    if (!a) return;
+    const det = a.applicantDetails || {};
+    const u = a.userInfo || {};
+    const docs = a.documents || [];
+    const extra = a.countrySpecificData || {};
+
+    const rows = [
+      ['Applicant Email', u.email || a.email || 'N/A'],
+      ['Full Name', det.fullName || a.fullName || u.username || '-'],
+      ['Age', det.age || a.age || '-'],
+      ['Passport Number', det.passportNumber || a.passportNumber || '-'],
+      ['Passport Expiry', det.passportExpiry || a.passportExpiry || '-'],
+      ['Current Address', det.currentAddress || a.currentAddress || u.address || '-'],
+      ['Host School / Org', det.hostInstitutionOrCompany || det.hostInstitution || a.hostInstitution || '-'],
+      ['Accommodation Address', det.localAccommodationAddress || det.accommodationAddress || a.accommodationAddress || '-'],
+      ['Target Country', a.targetCountry || a.destinationCountry || '-'],
+      ['Visa Type', a.visaType || '-'],
+      ['Current Status', a.status || 'Pending'],
+      ['Officer Remark', a.remarks || '-']
+    ];
+
+    const docsHtml = docs.length
+      ? docs.map((d) => {
+          const link = d.fileUrl || d.filePath || d.url || d.path || '';
+          return `<div style="border:1px solid #e5e7eb;border-radius:8px;padding:10px;margin-top:8px;background:#fafbfc;">
+            <div><strong>${d.documentType || d.docType || d.fileName || d.filename || 'Uploaded Document'}</strong></div>
+            <div style="font-size:12px;color:#57606a;">Status: ${d.uploadStatus || d.status || 'Uploaded'}</div>
+            ${link ? `<div style="margin-top:6px;"><a href="${link}" target="_blank" style="color:#0969da;">View / Open Document (${link})</a></div>` : '<div style="font-size:12px;color:#888;">No file URL recorded</div>'}
+          </div>`;
+        }).join('')
+      : '<p style="color:#57606a;margin-top:6px;">No uploaded documents attached.</p>';
+
+    const extraHtml = Object.keys(extra).length
+      ? `<pre style="background:#f6f8fa;padding:10px;border-radius:8px;font-size:12px;overflow:auto;">${JSON.stringify(extra, null, 2)}</pre>`
+      : '<span style="color:#57606a;">None</span>';
+
+    document.getElementById('vas-detail-title').textContent = 'Application Details — ' + (det.fullName || u.email || a._id);
+    document.getElementById('vas-detail-body').innerHTML = `
+      <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
+        ${rows.map(([k, v]) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;font-weight:600;width:210px;color:#57606a;">${k}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;">${String(v)}</td></tr>`).join('')}
+      </table>
+      <div style="margin-bottom:12px;"><strong>Country-Specific Info:</strong><div style="margin-top:4px;">${extraHtml}</div></div>
+      <div><strong>Uploaded Documents (${docs.length}):</strong>${docsHtml}</div>
+    `;
+    document.getElementById('vas-app-detail-modal').style.display = 'flex';
+  };
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(url, opts) {
+    const res = await origFetch(url, opts);
+    if (String(url).includes('/api/admin/applications')) {
+      try {
+        const clone = res.clone();
+        const data = await clone.json();
+        if (Array.isArray(data.applications)) {
+          window.__vasAppsList = data.applications;
+          setTimeout(() => {
+            const portal = document.getElementById('vas-admin-portal');
+            if (!portal) return;
+            portal.querySelectorAll('#admin-app-list > div').forEach((card, idx) => {
+              const a = data.applications[idx];
+              if (!a) return;
+              const det = a.applicantDetails || {};
+              const u = a.userInfo || {};
+              const infoSpan = card.querySelector('div[style*="color:#424a53"]');
+              if (infoSpan) {
+                infoSpan.textContent = [
+                  'Passport: ' + (det.passportNumber || a.passportNumber || '-'),
+                  'Age: ' + (det.age || a.age || '-'),
+                  'School/Org: ' + (det.hostInstitutionOrCompany || det.hostInstitution || '-'),
+                  'Country: ' + (a.targetCountry || a.destinationCountry || '-')
+                ].join(' | ');
+              }
+              const addrSpan = card.querySelector('div[style*="color:#57606a"]');
+              if (addrSpan && addrSpan.textContent.includes('Address:')) {
+                addrSpan.textContent = 'Address: ' + (det.currentAddress || u.address || '-') + ' | Visa: ' + (a.visaType || '-');
+              }
+              if (!card.querySelector('.vas-open-detail-btn')) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'vas-open-detail-btn';
+                btn.textContent = 'Open Application';
+                btn.style.cssText = 'padding:6px 10px;border-radius:6px;border:1px solid #0969da;background:#eef6ff;color:#0969da;cursor:pointer;font-weight:600;';
+                btn.onclick = () => window.__openAppDetail(idx);
+                const actionRow = card.querySelector('div[style*="margin-top:10px"]');
+                if (actionRow) actionRow.prepend(btn);
+              }
+            });
+          }, 150);
+        }
+      } catch (_) {}
+    }
+    return res;
+  };
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__vasAuthAppSyncReady) return;
+  window.__vasAuthAppSyncReady = true;
+
+  function unlockAuthInputs() {
+    ['regUsername', 'regEmail', 'regEmailCode', 'regRole', 'regPassword', 'regConfirmPassword'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.readOnly = false;
+        el.disabled = false;
+        el.removeAttribute('readonly');
+        el.removeAttribute('disabled');
+        el.style.backgroundColor = '#ffffff';
+        el.style.color = '#000000';
+      }
+    });
+  }
+
+  unlockAuthInputs();
+  setInterval(unlockAuthInputs, 600);
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(url, opts = {}) {
+    if (String(url).includes('/applications') && opts && typeof opts.body === 'string') {
+      try {
+        const payload = JSON.parse(opts.body);
+        const allInputs = Array.from(document.querySelectorAll('input, select, textarea'));
+        const getField = (re) => {
+          for (const el of allInputs) {
+            if (!el || el.type === 'file' || el.type === 'password') continue;
+            const labelText = (el.closest('div, label, td')?.querySelector('label')?.textContent || el.previousElementSibling?.textContent || el.placeholder || el.name || '').trim();
+            if (re.test(labelText) && el.value && el.value.trim()) return el.value.trim();
+          }
+          return '';
+        };
+
+        const fnVal = getField(/full name/i);
+        const tcVal = getField(/destination country|target country/i);
+        const vtVal = getField(/visa type/i);
+        const ageVal = getField(/age/i);
+        const ppVal = getField(/passport number/i);
+        const expVal = getField(/passport expiry/i);
+        const addrVal = getField(/current residential address/i);
+        const schVal = getField(/host school/i);
+        const accVal = getField(/local accommodation/i);
+
+        if (tcVal) payload.targetCountry = tcVal;
+        if (vtVal) payload.visaType = vtVal;
+        payload.applicantDetails = {
+          ...(payload.applicantDetails || {}),
+          ...(fnVal ? { fullName: fnVal } : {}),
+          ...(ageVal ? { age: Number(ageVal) } : {}),
+          ...(ppVal ? { passportNumber: ppVal } : {}),
+          ...(expVal ? { passportExpiry: expVal } : {}),
+          ...(addrVal ? { currentAddress: addrVal } : {}),
+          ...(schVal ? { hostInstitutionOrCompany: schVal } : {}),
+          ...(accVal ? { localAccommodationAddress: accVal } : {})
+        };
+        opts.body = JSON.stringify(payload);
+      } catch (_) {}
+    }
+    return origFetch(url, opts);
+  };
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__vasFinalRealSync) return;
+  window.__vasFinalRealSync = true;
+
+  function grabInputs() {
+    const res = {};
+    for (const el of document.querySelectorAll('input, select, textarea')) {
+      if (!el || el.type === 'file' || el.type === 'password') continue;
+      const v = (el.value || '').trim();
+      if (!v) continue;
+      const box = el.closest('div, label, td') || el.parentElement;
+      const lbl = ((box ? box.innerText : '').split('\n')[0] || el.placeholder || el.name || el.id || '').toLowerCase();
+
+      if (/destination country|target country/i.test(lbl)) res.targetCountry = v;
+      else if (/visa type/i.test(lbl)) res.visaType = v;
+      else if (/full name/i.test(lbl)) res.fullName = v;
+      else if (/\bage\b/i.test(lbl)) res.age = v;
+      else if (/passport expiry/i.test(lbl)) res.passportExpiry = v;
+      else if (/passport number/i.test(lbl)) res.passportNumber = v;
+      else if (/current residential address/i.test(lbl)) res.currentAddress = v;
+      else if (/host school|university|company/i.test(lbl)) res.hostInstitutionOrCompany = v;
+      else if (/local accommodation/i.test(lbl)) res.localAccommodationAddress = v;
+      else if (/permanent id|id number|hkid/i.test(lbl)) res.hkPermanentId = v;
+      else if (/home return permit/i.test(lbl)) res.homeReturnPermit = v;
+      else if (/health check/i.test(lbl)) res.healthCheck = v;
+    }
+    return res;
+  }
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(url, opts = {}) {
+    if (String(url).includes('/applications') && opts) {
+      const g = grabInputs();
+      if (typeof opts.body === 'string') {
+        try {
+          const p = JSON.parse(opts.body);
+          if (g.targetCountry) p.targetCountry = g.targetCountry;
+          if (g.visaType) p.visaType = g.visaType;
+          p.applicantDetails = {
+            ...(p.applicantDetails || {}),
+            ...(g.fullName ? { fullName: g.fullName } : {}),
+            ...(g.age ? { age: Number(g.age) } : {}),
+            ...(g.passportNumber ? { passportNumber: g.passportNumber } : {}),
+            ...(g.passportExpiry ? { passportExpiry: g.passportExpiry } : {}),
+            ...(g.currentAddress ? { currentAddress: g.currentAddress } : {}),
+            ...(g.hostInstitutionOrCompany ? { hostInstitutionOrCompany: g.hostInstitutionOrCompany } : {}),
+            ...(g.localAccommodationAddress ? { localAccommodationAddress: g.localAccommodationAddress } : {})
+          };
+          p.countrySpecificData = {
+            ...(p.countrySpecificData || {}),
+            ...(g.hkPermanentId ? { hkPermanentId: g.hkPermanentId } : {}),
+            ...(g.homeReturnPermit ? { homeReturnPermit: g.homeReturnPermit } : {}),
+            ...(g.healthCheck ? { healthCheck: g.healthCheck } : {})
+          };
+          opts.body = JSON.stringify(p);
+        } catch (_) {}
+      } else if (opts.body instanceof FormData) {
+        if (g.targetCountry) opts.body.set('targetCountry', g.targetCountry);
+        if (g.visaType) opts.body.set('visaType', g.visaType);
+        const det = {
+          ...(g.fullName ? { fullName: g.fullName } : {}),
+          ...(g.age ? { age: Number(g.age) } : {}),
+          ...(g.passportNumber ? { passportNumber: g.passportNumber } : {}),
+          ...(g.passportExpiry ? { passportExpiry: g.passportExpiry } : {}),
+          ...(g.currentAddress ? { currentAddress: g.currentAddress } : {}),
+          ...(g.hostInstitutionOrCompany ? { hostInstitutionOrCompany: g.hostInstitutionOrCompany } : {}),
+          ...(g.localAccommodationAddress ? { localAccommodationAddress: g.localAccommodationAddress } : {})
+        };
+        opts.body.set('applicantDetails', JSON.stringify(det));
+        const extra = {
+          ...(g.hkPermanentId ? { hkPermanentId: g.hkPermanentId } : {}),
+          ...(g.homeReturnPermit ? { homeReturnPermit: g.homeReturnPermit } : {}),
+          ...(g.healthCheck ? { healthCheck: g.healthCheck } : {})
+        };
+        opts.body.set('countrySpecificData', JSON.stringify(extra));
+      }
+    }
+    return origFetch(url, opts);
+  };
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__vasDocAndReviewFlow) return;
+  window.__vasDocAndReviewFlow = true;
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve) => {
+      if (!file) return resolve('');
+      const r = new FileReader();
+      r.onload = () => resolve(typeof r.result === 'string' ? r.result : '');
+      r.onerror = () => resolve('');
+      r.readAsDataURL(file);
+    });
+  }
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(url, opts = {}) {
+    const u = String(url);
+
+    // 攔截 /api/documents：自動帶入 selected applicationId、documentType 同 base64 圖片資料
+    if (u.includes('/api/documents') && (!opts.method || opts.method.toUpperCase() === 'POST')) {
+      const sec = Array.from(document.querySelectorAll('div, section, form')).find((el) =>
+        /Supporting Documents/i.test(el.innerText || '')
+      );
+      const selApp = sec ? sec.querySelector('select') : null;
+      const inputs = sec ? Array.from(sec.querySelectorAll('input')) : [];
+      const typeInp = inputs.find((i) => i.type === 'text');
+      const fileInp = inputs.find((i) => i.type === 'file');
+      const file = fileInp && fileInp.files && fileInp.files[0];
+
+      let bodyObj = {};
+      if (typeof opts.body === 'string') {
+        try { bodyObj = JSON.parse(opts.body); } catch (_) {}
+      }
+      const appId = bodyObj.applicationId || (selApp ? selApp.value : '');
+      const docType = bodyObj.documentType || (typeInp && typeInp.value.trim()) || 'Passport';
+      const dataUrl = await fileToDataUrl(file);
+
+      opts.method = 'POST';
+      opts.headers = { ...(opts.headers || {}), 'Content-Type': 'application/json' };
+      opts.body = JSON.stringify({
+        applicationId: appId,
+        documentType: docType,
+        fileName: file ? file.name : 'supporting_doc.jpg',
+        filePath: file ? '/uploads/' + file.name : '/uploads/supporting_doc.jpg',
+        fileData: dataUrl
+      });
+    }
+
+    const res = await origFetch(url, opts);
+
+    // 提交新申請時如果已有揀檔案，自動順便幫嗰筆申請上傳埋嗰張相
+    if (u.includes('/api/applications') && opts.method && opts.method.toUpperCase() === 'POST' && res.ok) {
+      try {
+        const clone = res.clone();
+        const created = await clone.json();
+        const newAppId = created && created.application && created.application._id;
+        const formFile = Array.from(document.querySelectorAll('input[type="file"]'))
+          .map((i) => i.files && i.files[0])
+          .find(Boolean);
+        if (newAppId && formFile) {
+          const dataUrl = await fileToDataUrl(formFile);
+          await origFetch('/api/documents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              applicationId: newAppId,
+              documentType: 'Passport',
+              fileName: formFile.name,
+              filePath: '/uploads/' + formFile.name,
+              fileData: dataUrl
+            })
+          });
+        }
+      } catch (_) {}
+    }
+
+    // Admin 載入列表後：修正篩選邏輯（Rejected 唔再當 Pending）+ 下方建立 Completed Cases 專區
+    if (u.includes('/api/admin/applications')) {
+      setTimeout(() => {
+        const portal = document.getElementById('vas-admin-portal');
+        const listEl = document.getElementById('admin-app-list');
+        if (!portal || !listEl) return;
+
+        const filterSel = portal.querySelector('select');
+        const filterVal = filterSel ? filterSel.value : 'ALL';
+
+        // 修正頂部統計數字，分開 Pending 同 Completed (Approved / Rejected)
+        const apps = window.__vasAppsList || [];
+        const pendingCount = apps.filter((a) => !['Approved', 'Rejected'].includes(a.status)).length;
+        const completedCount = apps.filter((a) => ['Approved', 'Rejected'].includes(a.status)).length;
+        const badges = portal.querySelectorAll('div[style*="font-weight:700"] span, div[style*="font-weight:bold"] span, div[style*="gap:10px"] > div');
+        badges.forEach((b) => {
+          if (/Unapproved|Pending/i.test(b.textContent)) b.textContent = 'Pending Review: ' + pendingCount;
+          if (/Approved:/i.test(b.textContent)) b.textContent = 'Completed (Approved / Rejected): ' + completedCount;
+        });
+
+        let completedBox = document.getElementById('vas-completed-cases-box');
+        if (!completedBox) {
+          completedBox = document.createElement('div');
+          completedBox.id = 'vas-completed-cases-box';
+          completedBox.style.cssText = 'margin-top:20px;padding:16px;border:2px solid #cbd5e1;border-radius:12px;background:#f8fafc;';
+          completedBox.innerHTML = '<h3 style="margin:0 0 10px 0;font-size:16px;color:#0f172a;">Completed / Reviewed Cases (Approved & Rejected)</h3><div id="vas-completed-list" style="display:grid;gap:10px;"></div>';
+          listEl.parentElement.appendChild(completedBox);
+        }
+        const completedList = document.getElementById('vas-completed-list');
+        completedList.innerHTML = '';
+
+        Array.from(listEl.children).forEach((card, idx) => {
+          const appObj = apps[idx];
+          const statusTxt = appObj ? appObj.status : (card.innerText.match(/Status:s*([A-Za-z ]+)/)?.[1] || '').trim();
+          const isDone = statusTxt === 'Approved' || statusTxt === 'Rejected';
+
+          // 升級 Open Application 彈窗支援直接預覽上傳圖片
+          const openBtn = card.querySelector('.vas-open-detail-btn');
+          if (openBtn) {
+            openBtn.onclick = () => {
+              if (typeof window.__openAppDetail === 'function') window.__openAppDetail(idx);
+              setTimeout(() => {
+                const bodyEl = document.getElementById('vas-detail-body');
+                if (!bodyEl || !appObj) return;
+                (appObj.documents || []).forEach((d) => {
+                  const src = d.filePath || d.fileUrl || '';
+                  if (src && /.(png|jpe?g|gif|webp)$/i.test(src) && !bodyEl.querySelector(`img[src="${src}"]`)) {
+                    const img = document.createElement('img');
+                    img.src = src;
+                    img.style.cssText = 'display:block;max-width:100%;max-height:260px;margin-top:8px;border-radius:8px;border:1px solid #d0d7de;';
+                    bodyEl.appendChild(img);
+                  }
+                });
+              }, 50);
+            };
+          }
+
+          if (isDone) {
+            const cloneCard = card.cloneNode(true);
+            const cloneOpen = cloneCard.querySelector('.vas-open-detail-btn');
+            if (cloneOpen && openBtn) cloneOpen.onclick = openBtn.onclick;
+            completedList.appendChild(cloneCard);
+
+            if (/UNAPPROVED|PENDING/i.test(filterVal)) {
+              card.style.display = 'none';
+            }
+          }
+        });
+
+        if (!completedList.children.length) {
+          completedList.innerHTML = '<div style="color:#64748b;font-size:13px;">No completed (Approved / Rejected) cases yet.</div>';
+        }
+      }, 220);
+    }
+
+    return res;
+  };
+})();
+</script>
+
+<script>
+(function(){
+  if (window.__vasLatestAndTimeReady) return;
+  window.__vasLatestAndTimeReady = true;
+
+  function formatSubmittedTime(val) {
+    const d = val ? new Date(val) : new Date();
+    if (isNaN(d.getTime())) return String(val || '-');
+    return d.toLocaleString('en-HK', {
+      timeZone: 'Asia/Hong_Kong',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+  }
+
+  function readAllFormValues() {
+    const data = {};
+    for (const el of document.querySelectorAll('input, select, textarea')) {
+      if (!el || el.type === 'file' || el.type === 'password') continue;
+      const v = (el.value || '').trim();
+      if (!v) continue;
+      const box = el.closest('div, label, td') || el.parentElement;
+      const lbl = ((box ? box.innerText : '').split('\n')[0] || el.placeholder || el.name || el.id || '').toLowerCase();
+
+      if (/destination country|target country/i.test(lbl)) data.targetCountry = v;
+      else if (/visa type/i.test(lbl)) data.visaType = v;
+      else if (/full name/i.test(lbl)) data.fullName = v;
+      else if (/\bage\b/i.test(lbl)) data.age = v;
+      else if (/passport expiry/i.test(lbl)) data.passportExpiry = v;
+      else if (/passport number/i.test(lbl)) data.passportNumber = v;
+      else if (/current residential address/i.test(lbl)) data.currentAddress = v;
+      else if (/host school|university|company/i.test(lbl)) data.hostInstitutionOrCompany = v;
+      else if (/local accommodation/i.test(lbl)) data.localAccommodationAddress = v;
+      else if (/permanent id|id number|hkid/i.test(lbl)) data.hkPermanentId = v;
+      else if (/home return permit/i.test(lbl)) data.homeReturnPermit = v;
+      else if (/health check/i.test(lbl)) data.healthCheck = v;
+    }
+    return data;
+  }
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(url, opts = {}) {
+    const u = String(url);
+    if (u.includes('/applications') && opts && opts.method && opts.method.toUpperCase() === 'POST') {
+      const snap = readAllFormValues();
+      snap.submittedAt = new Date().toISOString();
+      try { sessionStorage.setItem('__vasLastSubmittedSnap', JSON.stringify(snap)); } catch (_) {}
+    }
+
+    const res = await origFetch(url, opts);
+
+    if (u.includes('/api/admin/applications')) {
+      setTimeout(() => {
+        const portal = document.getElementById('vas-admin-portal');
+        const listEl = document.getElementById('admin-app-list');
+        const apps = window.__vasAppsList || [];
+        if (!portal || !listEl || !apps.length) return;
+
+        Array.from(listEl.children).forEach((card, idx) => {
+          const a = apps[idx];
+          if (!a) return;
+          const det = a.applicantDetails || {};
+          const subTime = formatSubmittedTime(a.submittedAt || a.createdAt);
+
+          // 在卡片顯示提交時間
+          if (!card.querySelector('.vas-submitted-time-line')) {
+            const tLine = document.createElement('div');
+            tLine.className = 'vas-submitted-time-line';
+            tLine.style.cssText = 'font-size:12px;color:#0969da;font-weight:600;margin-top:4px;';
+            tLine.textContent = 'Submitted At: ' + subTime;
+            const infoDiv = card.querySelector('div[style*="color:#424a53"]');
+            if (infoDiv && infoDiv.parentElement) {
+              infoDiv.parentElement.insertBefore(tLine, infoDiv.nextSibling);
+            }
+          }
+
+          // 升級 Open Application 彈窗加入 Submitted At 顯示
+          const openBtn = card.querySelector('.vas-open-detail-btn');
+          if (openBtn) {
+            const prevClick = openBtn.onclick;
+            openBtn.onclick = () => {
+              if (typeof prevClick === 'function') prevClick();
+              setTimeout(() => {
+                const bodyEl = document.getElementById('vas-detail-body');
+                if (!bodyEl) return;
+                const tbody = bodyEl.querySelector('tbody') || bodyEl.querySelector('table');
+                if (tbody && !bodyEl.querySelector('.vas-detail-subtime-row')) {
+                  const tr = document.createElement('tr');
+                  tr.className = 'vas-detail-subtime-row';
+                  tr.innerHTML = '<td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;font-weight:600;width:210px;color:#57606a;">Submitted Time</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;font-weight:600;color:#0969da;">' + subTime + '</td>';
+                  tbody.prepend(tr);
+                }
+              }, 50);
+            };
+          }
+        });
+      }, 250);
+    }
+
+    return res;
+  };
+})();
+</script>
+<script>(function(){if(window.__vasForceSubmitSync)return;window.__vasForceSubmitSync=true;function collectNow(){const d={};const els=Array.from(document.querySelectorAll("input,select,textarea"));els.forEach(el=>{if(!el||el.type==="file"||el.type==="password")return;const val=(el.value||"").trim();if(!val)return;const box=el.closest("div,label,td")||el.parentElement;const lbl=((box?box.innerText:"").split("\n")[0]||el.name||el.id||el.placeholder||"").toLowerCase();if(/destination country|target country/.test(lbl))d.targetCountry=val;else if(/visa type/.test(lbl))d.visaType=val;else if(/full name/.test(lbl))d.fullName=val;else if(/\bage\b/.test(lbl))d.age=val;else if(/passport expiry/.test(lbl))d.passportExpiry=val;else if(/passport number/.test(lbl))d.passportNumber=val;else if(/current residential address/.test(lbl))d.currentAddress=val;else if(/host school|university|company/.test(lbl))d.hostInstitutionOrCompany=val;else if(/local accommodation/.test(lbl))d.localAccommodationAddress=val;else if(/permanent id|id number|hkid/.test(lbl))d.hkPermanentId=val;else if(/home return permit/.test(lbl))d.homeReturnPermit=val;else if(/health check/.test(lbl))d.healthCheck=val;});return d;}const origFetch=window.fetch.bind(window);window.fetch=async function(u,o={}){if(String(u).includes("/api/applications")&&o&&o.method&&o.method.toUpperCase()==="POST"){const c=collectNow();let p={};if(typeof o.body==="string"){try{p=JSON.parse(o.body);}catch(_){p={};}}if(c.targetCountry)p.targetCountry=c.targetCountry;if(c.visaType)p.visaType=c.visaType;p.applicantDetails={...(p.applicantDetails||{}),...(c.fullName?{fullName:c.fullName}:{}),...(c.age?{age:Number(c.age)}:{}),...(c.passportNumber?{passportNumber:c.passportNumber}:{}),...(c.passportExpiry?{passportExpiry:c.passportExpiry}:{}),...(c.currentAddress?{currentAddress:c.currentAddress}:{}),...(c.hostInstitutionOrCompany?{hostInstitutionOrCompany:c.hostInstitutionOrCompany}:{}),...(c.localAccommodationAddress?{localAccommodationAddress:c.localAccommodationAddress}:{})};p.countrySpecificData={...(p.countrySpecificData||{}),...(c.hkPermanentId?{hkPermanentId:c.hkPermanentId}:{}),...(c.homeReturnPermit?{homeReturnPermit:c.homeReturnPermit}:{}),...(c.healthCheck?{healthCheck:c.healthCheck}:{})};o.headers={...(o.headers||{}),"Content-Type":"application/json"};o.body=JSON.stringify(p);}return origFetch(u,o);};})();</script><script>(function(){if(window.__vasAttachFileOnSubmit)return;window.__vasAttachFileOnSubmit=true;function readFileAsDataUrl(file){return new Promise((res)=>{if(!file)return res("");const r=new FileReader();r.onload=()=>res(typeof r.result==="string"?r.result:"");r.onerror=()=>res("");r.readAsDataURL(file);});}const orig=window.fetch.bind(window);window.fetch=async function(u,o={}){if(String(u).includes("/api/applications")&&o&&o.method&&o.method.toUpperCase()==="POST"){const finp=Array.from(document.querySelectorAll("input[type=file]")).find((i)=>i.files&&i.files[0]);const f=finp&&finp.files[0];let p={};if(typeof o.body==="string"){try{p=JSON.parse(o.body);}catch(_){p={};}}const tInp=Array.from(document.querySelectorAll("input[type=text]")).find((i)=>/passport|document/i.test(i.value||i.placeholder||""));if(tInp&&tInp.value.trim())p.documentType=tInp.value.trim();if(f){p.hasAttachment=true;p.fileName=f.name;p.fileData=await readFileAsDataUrl(f);}o.headers={...(o.headers||{}),"Content-Type":"application/json"};o.body=JSON.stringify(p);}const res=await orig(u,o);if(String(u).includes("/api/admin/applications")){setTimeout(()=>{const apps=window.__vasAppsList||[];const listEl=document.getElementById("admin-app-list");if(!listEl)return;Array.from(listEl.children).forEach((card,idx)=>{const a=apps[idx];if(!a)return;const openBtn=card.querySelector(".vas-open-detail-btn");if(openBtn){const prev=openBtn.onclick;openBtn.onclick=()=>{if(typeof prev==="function")prev();setTimeout(()=>{const bodyEl=document.getElementById("vas-detail-body");if(!bodyEl)return;(a.documents||[]).forEach((d)=>{const src=d.filePath||d.fileUrl||"";if(src&&!bodyEl.querySelector("[data-vas-doc=\""+src+"\"]")){const wrap=document.createElement("div");wrap.setAttribute("data-vas-doc",src);wrap.style.cssText="margin-top:10px;padding:8px;border:1px solid #d0d7de;border-radius:8px;background:#f8fafc;";wrap.innerHTML="<div style=\"font-size:12px;font-weight:600;margin-bottom:6px;\">"+(d.documentType||"Document")+": <a href=\""+src+"\" target=\"_blank\">"+src+"</a></div>"+(/\.(png|jpe?g|gif|webp)$/i.test(src)?"<img src=\""+src+"\" style=\"max-width:100%;max-height:240px;border-radius:6px;\" />":"");bodyEl.appendChild(wrap);}});},80);};}});},260);}return res;};})();</script><script>(function(){if(window.__vasDocModalPreview)return;window.__vasDocModalPreview=true;setInterval(()=>{const modal=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Uploaded Documents")&&d.innerText.includes("No file URL"));if(!modal)return;const apps=window.__vasAppsList||[];const allDocs=apps.flatMap((a)=>a.documents||[]);const blocks=Array.from(modal.querySelectorAll("div")).filter((d)=>d.innerText&&d.innerText.includes("No file URL")&&d.children.length<=4);blocks.forEach((blk,i)=>{const d=allDocs[i]||allDocs[0];if(!d)return;const src=d.fileUrl||d.filePath||d.url||"";const dtype=d.documentType||d.docType||d.type||"Passport";if(src){blk.innerHTML="<div style=\"font-weight:700;\">"+dtype+"</div><div style=\"font-size:12px;color:#0969da;margin:4px 0;\"><a href=\""+src+"\" target=\"_blank\">Open File: "+src+"</a></div>"+(/\.(png|jpe?g|gif|webp)$/i.test(src)?"<img src=\""+src+"\" style=\"max-width:100%;max-height:240px;border-radius:8px;border:1px solid #cbd5e1;margin-top:6px;\" />":"");}});},300);})();</script><script>(function(){if(window.__vasDocCloseX)return;window.__vasDocCloseX=true;function closeDocModal(el){const box=el.closest("div[style*=\"position: fixed\"]")||el.closest("div[style*=\"position:fixed\"]")||el.parentElement;if(box)box.remove();}document.addEventListener("keydown",(e)=>{if(e.key==="Escape"){const m=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Open File:")&&getComputedStyle(d).position==="fixed");if(m)m.remove();}});setInterval(()=>{const link=Array.from(document.querySelectorAll("a")).find((a)=>/Open File:/i.test(a.innerText||""));if(!link)return;const card=link.closest("div[style*=\"background\"]")||link.parentElement.parentElement;if(!card)return;if(getComputedStyle(card).position==="static")card.style.position="relative";if(!card.querySelector(".vas-x-close-btn")){const btn=document.createElement("button");btn.type="button";btn.className="vas-x-close-btn";btn.innerHTML="&times;";btn.title="Close";btn.style.cssText="position:absolute;top:10px;right:12px;width:32px;height:32px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;font-size:20px;line-height:1;font-weight:700;cursor:pointer;z-index:9999;";btn.onclick=()=>closeDocModal(card);card.appendChild(btn);}},250);})();</script></body>
 </html>
