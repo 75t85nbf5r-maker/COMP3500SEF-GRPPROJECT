@@ -212,15 +212,13 @@ router.get('/applications', async (req, res) => {
 router.patch('/applications/:id/status', async (req, res) => {
   try {
     const body = req.body || {};
-    const { status, rejectionReason, officerId } = body;
+    const { status, rejectionReason, remarks, officerId } = body; const _cleanRemark = String(remarks ?? rejectionReason ?? "").trim();
     const updated = await Application.findByIdAndUpdate(
       req.params.id,
       {
         status,
         isSubmitted: true,
-        rejectionReason: status === 'Rejected' || status === 'Missing Documents'
-          ? (rejectionReason || 'Incomplete or invalid documents')
-          : ''
+        rejectionReason: _cleanRemark || (status === 'Rejected' || status === 'Missing Documents' ? 'Incomplete or invalid documents' : ''), remarks: _cleanRemark
       },
       { new: true, runValidators: true }
     ).populate('userId', 'username email');
