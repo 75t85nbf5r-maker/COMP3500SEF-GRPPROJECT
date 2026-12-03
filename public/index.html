@@ -2310,5 +2310,422 @@ refreshAll();
   };
 })();
 </script>
-<script>(function(){if(window.__vasForceSubmitSync)return;window.__vasForceSubmitSync=true;function collectNow(){const d={};const els=Array.from(document.querySelectorAll("input,select,textarea"));els.forEach(el=>{if(!el||el.type==="file"||el.type==="password")return;const val=(el.value||"").trim();if(!val)return;const box=el.closest("div,label,td")||el.parentElement;const lbl=((box?box.innerText:"").split("\n")[0]||el.name||el.id||el.placeholder||"").toLowerCase();if(/destination country|target country/.test(lbl))d.targetCountry=val;else if(/visa type/.test(lbl))d.visaType=val;else if(/full name/.test(lbl))d.fullName=val;else if(/\bage\b/.test(lbl))d.age=val;else if(/passport expiry/.test(lbl))d.passportExpiry=val;else if(/passport number/.test(lbl))d.passportNumber=val;else if(/current residential address/.test(lbl))d.currentAddress=val;else if(/host school|university|company/.test(lbl))d.hostInstitutionOrCompany=val;else if(/local accommodation/.test(lbl))d.localAccommodationAddress=val;else if(/permanent id|id number|hkid/.test(lbl))d.hkPermanentId=val;else if(/home return permit/.test(lbl))d.homeReturnPermit=val;else if(/health check/.test(lbl))d.healthCheck=val;});return d;}const origFetch=window.fetch.bind(window);window.fetch=async function(u,o={}){if(String(u).includes("/api/applications")&&o&&o.method&&o.method.toUpperCase()==="POST"){const c=collectNow();let p={};if(typeof o.body==="string"){try{p=JSON.parse(o.body);}catch(_){p={};}}if(c.targetCountry)p.targetCountry=c.targetCountry;if(c.visaType)p.visaType=c.visaType;p.applicantDetails={...(p.applicantDetails||{}),...(c.fullName?{fullName:c.fullName}:{}),...(c.age?{age:Number(c.age)}:{}),...(c.passportNumber?{passportNumber:c.passportNumber}:{}),...(c.passportExpiry?{passportExpiry:c.passportExpiry}:{}),...(c.currentAddress?{currentAddress:c.currentAddress}:{}),...(c.hostInstitutionOrCompany?{hostInstitutionOrCompany:c.hostInstitutionOrCompany}:{}),...(c.localAccommodationAddress?{localAccommodationAddress:c.localAccommodationAddress}:{})};p.countrySpecificData={...(p.countrySpecificData||{}),...(c.hkPermanentId?{hkPermanentId:c.hkPermanentId}:{}),...(c.homeReturnPermit?{homeReturnPermit:c.homeReturnPermit}:{}),...(c.healthCheck?{healthCheck:c.healthCheck}:{})};o.headers={...(o.headers||{}),"Content-Type":"application/json"};o.body=JSON.stringify(p);}return origFetch(u,o);};})();</script><script>(function(){if(window.__vasAttachFileOnSubmit)return;window.__vasAttachFileOnSubmit=true;function readFileAsDataUrl(file){return new Promise((res)=>{if(!file)return res("");const r=new FileReader();r.onload=()=>res(typeof r.result==="string"?r.result:"");r.onerror=()=>res("");r.readAsDataURL(file);});}const orig=window.fetch.bind(window);window.fetch=async function(u,o={}){if(String(u).includes("/api/applications")&&o&&o.method&&o.method.toUpperCase()==="POST"){const finp=Array.from(document.querySelectorAll("input[type=file]")).find((i)=>i.files&&i.files[0]);const f=finp&&finp.files[0];let p={};if(typeof o.body==="string"){try{p=JSON.parse(o.body);}catch(_){p={};}}const tInp=Array.from(document.querySelectorAll("input[type=text]")).find((i)=>/passport|document/i.test(i.value||i.placeholder||""));if(tInp&&tInp.value.trim())p.documentType=tInp.value.trim();if(f){p.hasAttachment=true;p.fileName=f.name;p.fileData=await readFileAsDataUrl(f);}o.headers={...(o.headers||{}),"Content-Type":"application/json"};o.body=JSON.stringify(p);}const res=await orig(u,o);if(String(u).includes("/api/admin/applications")){setTimeout(()=>{const apps=window.__vasAppsList||[];const listEl=document.getElementById("admin-app-list");if(!listEl)return;Array.from(listEl.children).forEach((card,idx)=>{const a=apps[idx];if(!a)return;const openBtn=card.querySelector(".vas-open-detail-btn");if(openBtn){const prev=openBtn.onclick;openBtn.onclick=()=>{if(typeof prev==="function")prev();setTimeout(()=>{const bodyEl=document.getElementById("vas-detail-body");if(!bodyEl)return;(a.documents||[]).forEach((d)=>{const src=d.filePath||d.fileUrl||"";if(src&&!bodyEl.querySelector("[data-vas-doc=\""+src+"\"]")){const wrap=document.createElement("div");wrap.setAttribute("data-vas-doc",src);wrap.style.cssText="margin-top:10px;padding:8px;border:1px solid #d0d7de;border-radius:8px;background:#f8fafc;";wrap.innerHTML="<div style=\"font-size:12px;font-weight:600;margin-bottom:6px;\">"+(d.documentType||"Document")+": <a href=\""+src+"\" target=\"_blank\">"+src+"</a></div>"+(/\.(png|jpe?g|gif|webp)$/i.test(src)?"<img src=\""+src+"\" style=\"max-width:100%;max-height:240px;border-radius:6px;\" />":"");bodyEl.appendChild(wrap);}});},80);};}});},260);}return res;};})();</script><script>(function(){if(window.__vasDocModalPreview)return;window.__vasDocModalPreview=true;setInterval(()=>{const modal=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Uploaded Documents")&&d.innerText.includes("No file URL"));if(!modal)return;const apps=window.__vasAppsList||[];const allDocs=apps.flatMap((a)=>a.documents||[]);const blocks=Array.from(modal.querySelectorAll("div")).filter((d)=>d.innerText&&d.innerText.includes("No file URL")&&d.children.length<=4);blocks.forEach((blk,i)=>{const d=allDocs[i]||allDocs[0];if(!d)return;const src=d.fileUrl||d.filePath||d.url||"";const dtype=d.documentType||d.docType||d.type||"Passport";if(src){blk.innerHTML="<div style=\"font-weight:700;\">"+dtype+"</div><div style=\"font-size:12px;color:#0969da;margin:4px 0;\"><a href=\""+src+"\" target=\"_blank\">Open File: "+src+"</a></div>"+(/\.(png|jpe?g|gif|webp)$/i.test(src)?"<img src=\""+src+"\" style=\"max-width:100%;max-height:240px;border-radius:8px;border:1px solid #cbd5e1;margin-top:6px;\" />":"");}});},300);})();</script><script>(function(){if(window.__vasDocCloseX)return;window.__vasDocCloseX=true;function closeDocModal(el){const box=el.closest("div[style*=\"position: fixed\"]")||el.closest("div[style*=\"position:fixed\"]")||el.parentElement;if(box)box.remove();}document.addEventListener("keydown",(e)=>{if(e.key==="Escape"){const m=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Open File:")&&getComputedStyle(d).position==="fixed");if(m)m.remove();}});setInterval(()=>{const link=Array.from(document.querySelectorAll("a")).find((a)=>/Open File:/i.test(a.innerText||""));if(!link)return;const card=link.closest("div[style*=\"background\"]")||link.parentElement.parentElement;if(!card)return;if(getComputedStyle(card).position==="static")card.style.position="relative";if(!card.querySelector(".vas-x-close-btn")){const btn=document.createElement("button");btn.type="button";btn.className="vas-x-close-btn";btn.innerHTML="&times;";btn.title="Close";btn.style.cssText="position:absolute;top:10px;right:12px;width:32px;height:32px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;font-size:20px;line-height:1;font-weight:700;cursor:pointer;z-index:9999;";btn.onclick=()=>closeDocModal(card);card.appendChild(btn);}},250);})();</script><script>(function(){if(window.__vasSafeRemarkSync)return;window.__vasSafeRemarkSync=true;const byId={};document.addEventListener("click",(e)=>{const b=e.target&&e.target.closest("button");if(!b)return;if(/Update Status/i.test((b.textContent||"").trim())){const oc=b.getAttribute("onclick")||"";const m=oc.match(/\x27([a-f0-9]{24})\x27/i);if(m){const inp=document.getElementById("rm-"+m[1]);if(inp)byId[m[1]]=inp.value.trim();}}},true);setInterval(()=>{try{const modal=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Application Details")&&d.innerText.includes("Officer Remark"));if(!modal)return;const apps=window.__vasAppsList||[];const title=(modal.querySelector("h2,h3,h4")||{}).textContent||"";const name=title.split("—")[1]?title.split("—")[1].trim():"";const app=apps.find((a)=>a&&a.applicantDetails&&a.applicantDetails.fullName===name);if(!app)return;const val=(app._id&&Object.prototype.hasOwnProperty.call(byId,app._id))?byId[app._id]:String(app.remarks||app.rejectionReason||"").trim();Array.from(modal.querySelectorAll("tr")).forEach((tr)=>{const tds=tr.querySelectorAll("td");if(tds.length>=2&&/Officer Remark/i.test((tds[0].textContent||"").trim()))tds[1].textContent=val||"-";});}catch(_){}},250);})();</script><script>(function(){if(window.__vasHideTrackerForUser)return;window.__vasHideTrackerForUser=true;function syncTrackerVisibility(){try{const txt=(document.body&&document.body.innerText)||"";const isAdmin=/Logged in as admin|Signed in as admin@vas\.gov\.hk|Immigration Officer \/ Admin Review Dashboard/i.test(txt);const headings=Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6,div,p,span")).filter((el)=>el.children.length<=2&&/Application Progress Tracker & Officer Review/i.test((el.textContent||"").trim()));headings.forEach((hd)=>{let box=hd;for(let i=0;i<5&&box&&box.parentElement&&box.parentElement!==document.body;i++){if(box.querySelector&&box.querySelector("table"))break;box=box.parentElement;}if(!box||box===document.body)box=hd.parentElement||hd;box.style.display=isAdmin?"":"none";});}catch(_){}}setInterval(syncTrackerVisibility,300);window.addEventListener("DOMContentLoaded",syncTrackerVisibility);syncTrackerVisibility();})();</script><style id="__vasTrackerOnlyCss">body:not(.vas-is-admin) [data-vas-tracker="1"]{display:none!important;}</style><script>(function(){if(window.__vasTrackerOnlyJs)return;window.__vasTrackerOnlyJs=true;function applyTrackerOnly(){const t=(document.body&&document.body.innerText)||"";const isAdmin=/Logged in as admin|Signed in as admin@vas\.gov\.hk|Immigration Officer \/ Admin Review Dashboard/i.test(t);document.body.classList.toggle("vas-is-admin",isAdmin);if(isAdmin)return;const targets=Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6,div,p,span")).filter((el)=>{const txt=(el.textContent||"").trim();return txt==="Application Progress Tracker & Officer Review"||(el.children.length<=2&&txt.includes("Application Progress Tracker & Officer Review"));});targets.forEach((el)=>{let cur=el;let container=null;for(let i=0;i<4&&cur&&cur.parentElement&&cur.parentElement!==document.body;i++){cur=cur.parentElement;if(cur.querySelector&&cur.querySelector("table")&&!cur.innerText.includes("Visa / Immigration Application Form")){container=cur;break;}}if(!container)container=el.parentElement||el;if(container&&container!==document.body&&!container.innerText.includes("Visa / Immigration Application Form")){container.setAttribute("data-vas-tracker","1");}});}applyTrackerOnly();setInterval(applyTrackerOnly,1000);})();</script></body>
+<script>(function(){if(window.__vasForceSubmitSync)return;window.__vasForceSubmitSync=true;function collectNow(){const d={};const els=Array.from(document.querySelectorAll("input,select,textarea"));els.forEach(el=>{if(!el||el.type==="file"||el.type==="password")return;const val=(el.value||"").trim();if(!val)return;const box=el.closest("div,label,td")||el.parentElement;const lbl=((box?box.innerText:"").split("\n")[0]||el.name||el.id||el.placeholder||"").toLowerCase();if(/destination country|target country/.test(lbl))d.targetCountry=val;else if(/visa type/.test(lbl))d.visaType=val;else if(/full name/.test(lbl))d.fullName=val;else if(/\bage\b/.test(lbl))d.age=val;else if(/passport expiry/.test(lbl))d.passportExpiry=val;else if(/passport number/.test(lbl))d.passportNumber=val;else if(/current residential address/.test(lbl))d.currentAddress=val;else if(/host school|university|company/.test(lbl))d.hostInstitutionOrCompany=val;else if(/local accommodation/.test(lbl))d.localAccommodationAddress=val;else if(/permanent id|id number|hkid/.test(lbl))d.hkPermanentId=val;else if(/home return permit/.test(lbl))d.homeReturnPermit=val;else if(/health check/.test(lbl))d.healthCheck=val;});return d;}const origFetch=window.fetch.bind(window);window.fetch=async function(u,o={}){if(String(u).includes("/api/applications")&&o&&o.method&&o.method.toUpperCase()==="POST"){const c=collectNow();let p={};if(typeof o.body==="string"){try{p=JSON.parse(o.body);}catch(_){p={};}}if(c.targetCountry)p.targetCountry=c.targetCountry;if(c.visaType)p.visaType=c.visaType;p.applicantDetails={...(p.applicantDetails||{}),...(c.fullName?{fullName:c.fullName}:{}),...(c.age?{age:Number(c.age)}:{}),...(c.passportNumber?{passportNumber:c.passportNumber}:{}),...(c.passportExpiry?{passportExpiry:c.passportExpiry}:{}),...(c.currentAddress?{currentAddress:c.currentAddress}:{}),...(c.hostInstitutionOrCompany?{hostInstitutionOrCompany:c.hostInstitutionOrCompany}:{}),...(c.localAccommodationAddress?{localAccommodationAddress:c.localAccommodationAddress}:{})};p.countrySpecificData={...(p.countrySpecificData||{}),...(c.hkPermanentId?{hkPermanentId:c.hkPermanentId}:{}),...(c.homeReturnPermit?{homeReturnPermit:c.homeReturnPermit}:{}),...(c.healthCheck?{healthCheck:c.healthCheck}:{})};o.headers={...(o.headers||{}),"Content-Type":"application/json"};o.body=JSON.stringify(p);}return origFetch(u,o);};})();</script><script>(function(){if(window.__vasAttachFileOnSubmit)return;window.__vasAttachFileOnSubmit=true;function readFileAsDataUrl(file){return new Promise((res)=>{if(!file)return res("");const r=new FileReader();r.onload=()=>res(typeof r.result==="string"?r.result:"");r.onerror=()=>res("");r.readAsDataURL(file);});}const orig=window.fetch.bind(window);window.fetch=async function(u,o={}){if(String(u).includes("/api/applications")&&o&&o.method&&o.method.toUpperCase()==="POST"){const finp=Array.from(document.querySelectorAll("input[type=file]")).find((i)=>i.files&&i.files[0]);const f=finp&&finp.files[0];let p={};if(typeof o.body==="string"){try{p=JSON.parse(o.body);}catch(_){p={};}}const tInp=Array.from(document.querySelectorAll("input[type=text]")).find((i)=>/passport|document/i.test(i.value||i.placeholder||""));if(tInp&&tInp.value.trim())p.documentType=tInp.value.trim();if(f){p.hasAttachment=true;p.fileName=f.name;p.fileData=await readFileAsDataUrl(f);}o.headers={...(o.headers||{}),"Content-Type":"application/json"};o.body=JSON.stringify(p);}const res=await orig(u,o);if(String(u).includes("/api/admin/applications")){setTimeout(()=>{const apps=window.__vasAppsList||[];const listEl=document.getElementById("admin-app-list");if(!listEl)return;Array.from(listEl.children).forEach((card,idx)=>{const a=apps[idx];if(!a)return;const openBtn=card.querySelector(".vas-open-detail-btn");if(openBtn){const prev=openBtn.onclick;openBtn.onclick=()=>{if(typeof prev==="function")prev();setTimeout(()=>{const bodyEl=document.getElementById("vas-detail-body");if(!bodyEl)return;(a.documents||[]).forEach((d)=>{const src=d.filePath||d.fileUrl||"";if(src&&!bodyEl.querySelector("[data-vas-doc=\""+src+"\"]")){const wrap=document.createElement("div");wrap.setAttribute("data-vas-doc",src);wrap.style.cssText="margin-top:10px;padding:8px;border:1px solid #d0d7de;border-radius:8px;background:#f8fafc;";wrap.innerHTML="<div style=\"font-size:12px;font-weight:600;margin-bottom:6px;\">"+(d.documentType||"Document")+": <a href=\""+src+"\" target=\"_blank\">"+src+"</a></div>"+(/\.(png|jpe?g|gif|webp)$/i.test(src)?"<img src=\""+src+"\" style=\"max-width:100%;max-height:240px;border-radius:6px;\" />":"");bodyEl.appendChild(wrap);}});},80);};}});},260);}return res;};})();</script><script>(function(){if(window.__vasDocModalPreview)return;window.__vasDocModalPreview=true;setInterval(()=>{const modal=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Uploaded Documents")&&d.innerText.includes("No file URL"));if(!modal)return;const apps=window.__vasAppsList||[];const allDocs=apps.flatMap((a)=>a.documents||[]);const blocks=Array.from(modal.querySelectorAll("div")).filter((d)=>d.innerText&&d.innerText.includes("No file URL")&&d.children.length<=4);blocks.forEach((blk,i)=>{const d=allDocs[i]||allDocs[0];if(!d)return;const src=d.fileUrl||d.filePath||d.url||"";const dtype=d.documentType||d.docType||d.type||"Passport";if(src){blk.innerHTML="<div style=\"font-weight:700;\">"+dtype+"</div><div style=\"font-size:12px;color:#0969da;margin:4px 0;\"><a href=\""+src+"\" target=\"_blank\">Open File: "+src+"</a></div>"+(/\.(png|jpe?g|gif|webp)$/i.test(src)?"<img src=\""+src+"\" style=\"max-width:100%;max-height:240px;border-radius:8px;border:1px solid #cbd5e1;margin-top:6px;\" />":"");}});},300);})();</script><script>(function(){if(window.__vasDocCloseX)return;window.__vasDocCloseX=true;function closeDocModal(el){const box=el.closest("div[style*=\"position: fixed\"]")||el.closest("div[style*=\"position:fixed\"]")||el.parentElement;if(box)box.remove();}document.addEventListener("keydown",(e)=>{if(e.key==="Escape"){const m=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Open File:")&&getComputedStyle(d).position==="fixed");if(m)m.remove();}});setInterval(()=>{const link=Array.from(document.querySelectorAll("a")).find((a)=>/Open File:/i.test(a.innerText||""));if(!link)return;const card=link.closest("div[style*=\"background\"]")||link.parentElement.parentElement;if(!card)return;if(getComputedStyle(card).position==="static")card.style.position="relative";if(!card.querySelector(".vas-x-close-btn")){const btn=document.createElement("button");btn.type="button";btn.className="vas-x-close-btn";btn.innerHTML="&times;";btn.title="Close";btn.style.cssText="position:absolute;top:10px;right:12px;width:32px;height:32px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;font-size:20px;line-height:1;font-weight:700;cursor:pointer;z-index:9999;";btn.onclick=()=>closeDocModal(card);card.appendChild(btn);}},250);})();</script><script>(function(){if(window.__vasSafeRemarkSync)return;window.__vasSafeRemarkSync=true;const byId={};document.addEventListener("click",(e)=>{const b=e.target&&e.target.closest("button");if(!b)return;if(/Update Status/i.test((b.textContent||"").trim())){const oc=b.getAttribute("onclick")||"";const m=oc.match(/\x27([a-f0-9]{24})\x27/i);if(m){const inp=document.getElementById("rm-"+m[1]);if(inp)byId[m[1]]=inp.value.trim();}}},true);setInterval(()=>{try{const modal=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Application Details")&&d.innerText.includes("Officer Remark"));if(!modal)return;const apps=window.__vasAppsList||[];const title=(modal.querySelector("h2,h3,h4")||{}).textContent||"";const name=title.split("—")[1]?title.split("—")[1].trim():"";const app=apps.find((a)=>a&&a.applicantDetails&&a.applicantDetails.fullName===name);if(!app)return;const val=(app._id&&Object.prototype.hasOwnProperty.call(byId,app._id))?byId[app._id]:String(app.remarks||app.rejectionReason||"").trim();Array.from(modal.querySelectorAll("tr")).forEach((tr)=>{const tds=tr.querySelectorAll("td");if(tds.length>=2&&/Officer Remark/i.test((tds[0].textContent||"").trim()))tds[1].textContent=val||"-";});}catch(_){}},250);})();</script><script>(function(){if(window.__vasHideTrackerForUser)return;window.__vasHideTrackerForUser=true;function syncTrackerVisibility(){try{const txt=(document.body&&document.body.innerText)||"";const isAdmin=/Logged in as admin|Signed in as admin@vas\.gov\.hk|Immigration Officer \/ Admin Review Dashboard/i.test(txt);const headings=Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6,div,p,span")).filter((el)=>el.children.length<=2&&/Application Progress Tracker & Officer Review/i.test((el.textContent||"").trim()));headings.forEach((hd)=>{let box=hd;for(let i=0;i<5&&box&&box.parentElement&&box.parentElement!==document.body;i++){if(box.querySelector&&box.querySelector("table"))break;box=box.parentElement;}if(!box||box===document.body)box=hd.parentElement||hd;box.style.display=isAdmin?"":"none";});}catch(_){}}setInterval(syncTrackerVisibility,300);window.addEventListener("DOMContentLoaded",syncTrackerVisibility);syncTrackerVisibility();})();</script><style id="__vasTrackerOnlyCss">body:not(.vas-is-admin) [data-vas-tracker="1"]{display:none!important;}</style><script>(function(){if(window.__vasTrackerOnlyJs)return;window.__vasTrackerOnlyJs=true;function applyTrackerOnly(){const t=(document.body&&document.body.innerText)||"";const isAdmin=/Logged in as admin|Signed in as admin@vas\.gov\.hk|Immigration Officer \/ Admin Review Dashboard/i.test(t);document.body.classList.toggle("vas-is-admin",isAdmin);if(isAdmin)return;const targets=Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6,div,p,span")).filter((el)=>{const txt=(el.textContent||"").trim();return txt==="Application Progress Tracker & Officer Review"||(el.children.length<=2&&txt.includes("Application Progress Tracker & Officer Review"));});targets.forEach((el)=>{let cur=el;let container=null;for(let i=0;i<4&&cur&&cur.parentElement&&cur.parentElement!==document.body;i++){cur=cur.parentElement;if(cur.querySelector&&cur.querySelector("table")&&!cur.innerText.includes("Visa / Immigration Application Form")){container=cur;break;}}if(!container)container=el.parentElement||el;if(container&&container!==document.body&&!container.innerText.includes("Visa / Immigration Application Form")){container.setAttribute("data-vas-tracker","1");}});}applyTrackerOnly();setInterval(applyTrackerOnly,1000);})();</script>
+<script id="__vasFixFormOnly">
+(function(){
+function ensureForm(lang){
+if(lang!=="zh-HK"&&lang!=="zh-CN") return;
+const f=document.getElementById("appForm");
+if(!f) return;
+f.style.setProperty("display","block","important");
+const c=f.closest(".card");
+if(c) c.style.setProperty("display","block","important");
+}
+const orig=window.changeLanguage;
+window.changeLanguage=function(lang){
+if(typeof orig==="function") orig(lang);
+ensureForm(lang);
+setTimeout(()=>ensureForm(lang),800);
+};
+})();
+</script>
+
+<script id="__vasFormI18nSafe">
+(function(){
+if(typeof i18n!=="object") return;
+const extra={
+en:{
+  lblApplicant:"Applicant Account",
+  lblCountry:"Destination Country / Region",
+  lblVisaType:"Visa Type",
+  lblFullName:"Full Name (as on Passport)",
+  lblAge:"Age",
+  lblPassportNo:"Passport Number",
+  lblPassportExp:"Passport Expiry Date",
+  lblCurrAddr:"Current Residential Address",
+  lblHostInst:"Host School / University / Company",
+  lblLocalAddr:"Local Accommodation Address (Destination)",
+  lblDocType:"Initial Supporting Document Type",
+  lblDocFile:"Choose PDF / Image File (Max 10MB)",
+  btnSaveDraft:"Save Draft (Editable)",
+  btnSubmitApp:"Submit Application & Send Email Alert"
+},
+"zh-HK":{
+  lblApplicant:"申請人帳戶",
+  lblCountry:"目的地國家／地區",
+  lblVisaType:"簽證類別",
+  lblFullName:"全名（須與護照相同）",
+  lblAge:"年齡",
+  lblPassportNo:"護照號碼",
+  lblPassportExp:"護照有效期",
+  lblCurrAddr:"現時居住地址",
+  lblHostInst:"學校／大學／機構",
+  lblLocalAddr:"當地住宿地址（如有）",
+  lblDocType:"初步證明文件類別",
+  lblDocFile:"選擇 PDF／圖片檔案（上限 10MB）",
+  btnSaveDraft:"儲存草稿（可修改）",
+  btnSubmitApp:"提交申請並發送電郵提示"
+},
+"zh-CN":{
+  lblApplicant:"申请人账户",
+  lblCountry:"目的地国家／地区",
+  lblVisaType:"签证类型",
+  lblFullName:"全名（须与护照一致）",
+  lblAge:"年龄",
+  lblPassportNo:"护照号码",
+  lblPassportExp:"护照有效期",
+  lblCurrAddr:"现居住地址",
+  lblHostInst:"学校／大学／机构",
+  lblLocalAddr:"当地住宿地址（如有）",
+  lblDocType:"初步证明文件类型",
+  lblDocFile:"选择 PDF／图片文件（上限 10MB）",
+  btnSaveDraft:"保存草稿（可修改）",
+  btnSubmitApp:"提交申请并发送邮件提醒"
+}
+};
+Object.assign(i18n.en, extra.en);
+Object.assign(i18n["zh-HK"], extra["zh-HK"]);
+Object.assign(i18n["zh-CN"], extra["zh-CN"]);
+
+const textToKey={
+"Applicant Account":"lblApplicant",
+"Destination Country / Region":"lblCountry",
+"Visa Type":"lblVisaType",
+"Full Name (as on Passport)":"lblFullName",
+"Age":"lblAge",
+"Passport Number":"lblPassportNo",
+"Passport Expiry Date":"lblPassportExp",
+"Current Residential Address":"lblCurrAddr",
+"Host School / University / Company":"lblHostInst",
+"Local Accommodation Address (Destination)":"lblLocalAddr",
+"Initial Supporting Document Type":"lblDocType",
+"Choose PDF / Image File (Max 10MB)":"lblDocFile",
+"Save Draft (Editable)":"btnSaveDraft",
+"Submit Application & Send Email Alert":"btnSubmitApp"
+};
+
+function bindFormKeys(){
+const form=document.getElementById("appForm");
+if(!form) return;
+form.querySelectorAll("label, button").forEach(el=>{
+  if(el.getAttribute("data-i18n")) return;
+  const t=el.textContent.trim();
+  if(textToKey[t]) el.setAttribute("data-i18n", textToKey[t]);
+});
+}
+
+const orig=window.changeLanguage;
+window.changeLanguage=function(lang){
+bindFormKeys();
+if(typeof orig==="function") orig(lang);
+};
+document.addEventListener("DOMContentLoaded", function(){
+bindFormKeys();
+const sel=document.getElementById("langSelect");
+if(sel && typeof window.changeLanguage==="function") window.changeLanguage(sel.value||"en");
+});
+})();
+</script>
+
+<script id="__vasLowerI18nSafe">
+(function(){
+if(typeof i18n!=="object") return;
+const extra={
+en:{
+  secDocsTitle:"Supporting Documents (Upload / Re-upload & Verification)",
+  btnUploadReupload:"Upload / Re-upload File",
+  thApp:"Application",
+  thDocType:"Document Type",
+  thFile:"Uploaded File",
+  thStatus:"Verification Status",
+  thRemarks:"Officer Remarks",
+  thAction:"Verify Action",
+  secCalcTitle:"Duration of Stay Calculator (UK / SG / TW)",
+  lblCalcCountry:"Country:",
+  lblCalcStart:"Course Start Date:",
+  lblCalcMonths:"Course Months:",
+  lblPreSess:"Pre-sessional (<6m)",
+  btnCalc:"Calculate",
+  calcHint:"Select country, start date, and duration to calculate permitted stay.",
+  secOutboxTitle:"Automated Email Notification Outbox (Synced with Bell Alerts)",
+  outboxEmpty:"No emails triggered yet.",
+  secLogsTitle:"Security & Audit System Logs"
+},
+"zh-HK":{
+  secDocsTitle:"證明文件（上傳／重新上傳及核實）",
+  btnUploadReupload:"上傳／重新上傳檔案",
+  thApp:"申請",
+  thDocType:"文件類別",
+  thFile:"已上傳檔案",
+  thStatus:"核實狀態",
+  thRemarks:"審批人員備註",
+  thAction:"核實操作",
+  secCalcTitle:"逗留期限計算器（英國／新加坡／台灣）",
+  lblCalcCountry:"國家／地區：",
+  lblCalcStart:"課程開始日期：",
+  lblCalcMonths:"課程月數：",
+  lblPreSess:"學前語言課程（少於 6 個月）",
+  btnCalc:"計算",
+  calcHint:"請選擇國家／地區、開始日期及期限以計算可逗留時間。",
+  secOutboxTitle:"自動電郵通知寄件匣（同步鈴鐺提醒）",
+  outboxEmpty:"暫時未有已觸發的電郵。",
+  secLogsTitle:"保安及審計系統記錄"
+},
+"zh-CN":{
+  secDocsTitle:"证明文件（上传／重新上传及核实）",
+  btnUploadReupload:"上传／重新上传文件",
+  thApp:"申请",
+  thDocType:"文件类型",
+  thFile:"已上传文件",
+  thStatus:"核实状态",
+  thRemarks:"审批人员备注",
+  thAction:"核实操作",
+  secCalcTitle:"停留期限计算器（英国／新加坡／台湾）",
+  lblCalcCountry:"国家／地区：",
+  lblCalcStart:"课程开始日期：",
+  lblCalcMonths:"课程月数：",
+  lblPreSess:"学前语言课程（少于 6 个月）",
+  btnCalc:"计算",
+  calcHint:"请选择国家／地区、开始日期及期限以计算可停留时间。",
+  secOutboxTitle:"自动邮件通知发件箱（同步铃铛提醒）",
+  outboxEmpty:"暂无已触发的邮件。",
+  secLogsTitle:"安全及审计系统日志"
+}
+};
+Object.assign(i18n.en, extra.en);
+Object.assign(i18n["zh-HK"], extra["zh-HK"]);
+Object.assign(i18n["zh-CN"], extra["zh-CN"]);
+
+const textToKey={
+"Supporting Documents (Upload / Re-upload & Verification)":"secDocsTitle",
+"Upload / Re-upload File":"btnUploadReupload",
+"Application":"thApp",
+"Document Type":"thDocType",
+"Uploaded File":"thFile",
+"Verification Status":"thStatus",
+"Officer Remarks":"thRemarks",
+"Verify Action":"thAction",
+"Duration of Stay Calculator (UK / SG / TW)":"secCalcTitle",
+"Country:":"lblCalcCountry",
+"Course Start Date:":"lblCalcStart",
+"Course Months:":"lblCalcMonths",
+"Pre-sessional (<6m)":"lblPreSess",
+"Calculate":"btnCalc",
+"Select country, start date, and duration to calculate permitted stay.":"calcHint",
+"Automated Email Notification Outbox (Synced with Bell Alerts)":"secOutboxTitle",
+"No emails triggered yet.":"outboxEmpty",
+"Security & Audit System Logs":"secLogsTitle"
+};
+
+function bindLowerKeys(){
+const root=document.getElementById("workspaceSection")||document.body;
+root.querySelectorAll("h3, label, button, th, p").forEach(el=>{
+  if(el.getAttribute("data-i18n")) return;
+  const t=el.textContent.trim();
+  if(textToKey[t]) el.setAttribute("data-i18n", textToKey[t]);
+});
+}
+
+const orig=window.changeLanguage;
+window.changeLanguage=function(lang){
+bindLowerKeys();
+if(typeof orig==="function") orig(lang);
+};
+document.addEventListener("DOMContentLoaded", function(){
+bindLowerKeys();
+const sel=document.getElementById("langSelect");
+if(sel && typeof window.changeLanguage==="function") window.changeLanguage(sel.value||"en");
+});
+})();
+</script>
+
+<script id="__vasRedCircleI18n">
+(function(){
+const dictMap = {
+"zh-HK": {
+  "UK Student Visa Specific Requirements:": "英國學生簽證專屬要求：",
+  "14-Digit CAS Number": "14 位數字 CAS 編號",
+  "28-Day Bank Deposit Rule Met?": "是否符合 28 日銀行存款規定？",
+  "Singapore Student's Pass Specific Requirements:": "新加坡學生準證專屬要求：",
+  "IPA (In-Principle Approval) Reference": "原則性批准信（IPA）編號",
+  "Course Duration (Months)": "課程修讀月數",
+  "Financial Support & Photo (Within 3m)": "經濟證明及近 3 個月證件相",
+  "Taiwan Resident / Visitor Visa Specific Requirements:": "台灣居留／停留簽證專屬要求：",
+  "ROC / MOE Admission Permit No.": "教育部／入學許可證編號",
+  "Health Check & Criminal Record Status": "體檢及無犯罪紀錄證明狀態",
+  "Save as Draft (Editable)": "儲存草稿（可修改）",
+  "Officer Feedback": "審批人員意見",
+  "Country:": "國家／地區：",
+  "Select country, start date, and duration to calculate permitted stay.": "請選擇國家／地區、開始日期及期限以計算可逗留時間。",
+  "No emails triggered yet.": "暫時未有已觸發的電郵。",
+  "Loading...": "載入中..."
+},
+"zh-CN": {
+  "UK Student Visa Specific Requirements:": "英国学生签证专属要求：",
+  "14-Digit CAS Number": "14 位数字 CAS 编号",
+  "28-Day Bank Deposit Rule Met?": "是否符合 28 日银行存款规定？",
+  "Singapore Student's Pass Specific Requirements:": "新加坡学生准证专属要求：",
+  "IPA (In-Principle Approval) Reference": "原则性批准信（IPA）编号",
+  "Course Duration (Months)": "课程修读月数",
+  "Financial Support & Photo (Within 3m)": "经济证明及近 3 个月证件照",
+  "Taiwan Resident / Visitor Visa Specific Requirements:": "台湾居留／停留签证专属要求：",
+  "ROC / MOE Admission Permit No.": "教育部／入学许可证编号",
+  "Health Check & Criminal Record Status": "体检及无犯罪记录证明状态",
+  "Save as Draft (Editable)": "保存草稿（可修改）",
+  "Officer Feedback": "审批人员意见",
+  "Country:": "国家／地区：",
+  "Select country, start date, and duration to calculate permitted stay.": "请选择国家／地区、开始日期及期限以计算可停留时间。",
+  "No emails triggered yet.": "暂无已触发的邮件。",
+  "Loading...": "加载中..."
+}
+};
+
+const enTextCache = new WeakMap();
+
+function syncExtraTexts(lang) {
+const root = document.getElementById("workspaceSection") || document.body;
+const map = dictMap[lang] || null;
+
+root.querySelectorAll("strong, label, th, button, p, div, span").forEach(el => {
+  if (el.children.length > 0) return;
+  if (!enTextCache.has(el)) {
+    enTextCache.set(el, el.textContent.trim());
+  }
+  const orig = enTextCache.get(el);
+  if (!orig) return;
+  if (lang === "en") {
+    if (el.textContent.trim() !== orig) el.textContent = orig;
+  } else if (map && map[orig]) {
+    el.textContent = map[orig];
+  }
+});
+
+const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+let node;
+while ((node = walker.nextNode())) {
+  const p = node.parentElement;
+  if (!p || ["SCRIPT", "STYLE", "OPTION", "SELECT", "INPUT", "TEXTAREA"].includes(p.tagName)) continue;
+  if (!enTextCache.has(node)) {
+    enTextCache.set(node, node.nodeValue);
+  }
+  const origVal = enTextCache.get(node);
+  const trimmed = origVal.trim();
+  if (!trimmed) continue;
+  if (lang === "en") {
+    if (node.nodeValue !== origVal) node.nodeValue = origVal;
+  } else if (map && map[trimmed]) {
+    node.nodeValue = origVal.replace(trimmed, map[trimmed]);
+  }
+}
+}
+
+const origChangeLang = window.changeLanguage;
+window.changeLanguage = function(lang) {
+if (typeof origChangeLang === "function") origChangeLang(lang);
+syncExtraTexts(lang);
+};
+
+const origRenderCountry = window.renderCountryFields;
+window.renderCountryFields = function() {
+if (typeof origRenderCountry === "function") origRenderCountry();
+const sel = document.getElementById("langSelect");
+syncExtraTexts((sel && sel.value) || "en");
+};
+
+document.addEventListener("DOMContentLoaded", function() {
+const sel = document.getElementById("langSelect");
+syncExtraTexts((sel && sel.value) || "en");
+});
+})();
+</script>
+
+<script id="__vasIcaIhlLabel">
+(function(){
+const map={
+"zh-HK":"ICA / IHL 取錄參考編號（Admission Reference）",
+"zh-CN":"ICA / IHL 录取参考编号（Admission Reference）"
+};
+function applyIcaIhl(lang){
+const root=document.getElementById("countrySpecificBox")||document.getElementById("workspaceSection")||document.body;
+root.querySelectorAll("label, strong, div, span").forEach(el=>{
+  if(el.children.length>0) return;
+  const t=el.textContent.trim();
+  if(t==="ICA / IHL Admission Reference" || t==="ICA / IHL 取錄參考編號（Admission Reference）" || t==="ICA / IHL 录取参考编号（Admission Reference）"){
+    el.textContent = (lang==="zh-HK"||lang==="zh-CN") ? map[lang] : "ICA / IHL Admission Reference";
+  }
+});
+}
+const origLang=window.changeLanguage;
+window.changeLanguage=function(lang){
+if(typeof origLang==="function") origLang(lang);
+applyIcaIhl(lang);
+};
+const origCountry=window.renderCountryFields;
+window.renderCountryFields=function(){
+if(typeof origCountry==="function") origCountry();
+const sel=document.getElementById("langSelect");
+applyIcaIhl((sel&&sel.value)||"en");
+};
+document.addEventListener("DOMContentLoaded",()=>{
+const sel=document.getElementById("langSelect");
+applyIcaIhl((sel&&sel.value)||"en");
+});
+})();
+</script>
+
+<script id="__vasTwFieldsI18n">
+(function(){
+const twMap={
+"zh-HK":{
+  "Taiwan Residence & Entry/Exit Permit Specific Requirements:":"台灣居留及入出境許可證專屬要求：",
+  "HK Permanent ID Number":"香港永久性居民身份證號碼",
+  "Home Return Permit (if applicable)":"回鄉證號碼（如適用）",
+  "Health Check & No Criminal Record":"體檢及無犯罪紀錄證明",
+  "Health Check + No Criminal Record Attached":"已附上體檢及無犯罪紀錄證明",
+  "Pending":"待補交"
+},
+"zh-CN":{
+  "Taiwan Residence & Entry/Exit Permit Specific Requirements:":"台湾居留及入出境许可证专属要求：",
+  "HK Permanent ID Number":"香港永久性居民身份证号码",
+  "Home Return Permit (if applicable)":"回乡证号码（如适用）",
+  "Health Check & No Criminal Record":"体检及无犯罪记录证明",
+  "Health Check + No Criminal Record Attached":"已附上体检及无犯罪记录证明",
+  "Pending":"待补交"
+}
+};
+const origCache=new WeakMap();
+function syncTwFields(lang){
+const box=document.getElementById("countrySpecificBox");
+if(!box)return;
+const map=twMap[lang]||null;
+box.querySelectorAll("strong, label, option").forEach(el=>{
+  if(el.children.length>0)return;
+  if(!origCache.has(el))origCache.set(el,el.textContent.trim());
+  const orig=origCache.get(el);
+  if(!orig)return;
+  if(lang==="en"){
+    el.textContent=orig;
+  }else if(map&&map[orig]){
+    el.textContent=map[orig];
+  }
+});
+}
+const origLang=window.changeLanguage;
+window.changeLanguage=function(lang){
+if(typeof origLang==="function")origLang(lang);
+syncTwFields(lang);
+};
+const origCountry=window.renderCountryFields;
+window.renderCountryFields=function(){
+if(typeof origCountry==="function")origCountry();
+const sel=document.getElementById("langSelect");
+syncTwFields((sel&&sel.value)||"en");
+};
+document.addEventListener("DOMContentLoaded",()=>{
+const sel=document.getElementById("langSelect");
+syncTwFields((sel&&sel.value)||"en");
+});
+})();
+</script>
+</body>
 </html>
