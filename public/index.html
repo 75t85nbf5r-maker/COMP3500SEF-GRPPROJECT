@@ -3313,5 +3313,54 @@ setInterval(hideHomeHeroAndCards, 400);
 });
 })();
 </script>
+
+<script id="__vasTargetCountryOptionsI18n">
+(function(){
+  const OPT_LABELS = {
+    en: {
+      UK: "United Kingdom (UK)",
+      SG: "Singapore (SG)",
+      TW: "Taiwan (TW)"
+    },
+    "zh-HK": {
+      UK: "英國 (UK)",
+      SG: "新加坡 (SG)",
+      TW: "台灣 (TW)"
+    },
+    "zh-CN": {
+      UK: "英国 (UK)",
+      SG: "新加坡 (SG)",
+      TW: "台湾 (TW)"
+    }
+  };
+
+  function syncTargetCountryOptions(){
+    const sel = document.getElementById("targetCountry");
+    if(!sel) return;
+    if(document.activeElement === sel || (window.__vasSelectBusyUntil && Date.now() < window.__vasSelectBusyUntil)) return;
+    const langSel = document.getElementById("langSelect");
+    const lang = (langSel && langSel.value) || "en";
+    const map = OPT_LABELS[lang] || OPT_LABELS.en;
+    Array.from(sel.options).forEach(function(opt){
+      const v = (opt.value || "").trim().toUpperCase();
+      if(map[v] && opt.text !== map[v]){
+        opt.text = map[v];
+      }
+    });
+  }
+
+  document.addEventListener("change", function(e){
+    if(e.target && e.target.id === "langSelect"){
+      setTimeout(syncTargetCountryOptions, 30);
+      setTimeout(syncTargetCountryOptions, 150);
+    }
+  }, true);
+
+  document.addEventListener("DOMContentLoaded", function(){
+    syncTargetCountryOptions();
+    setInterval(syncTargetCountryOptions, 450);
+  });
+})();
+</script>
 </body>
 </html>
