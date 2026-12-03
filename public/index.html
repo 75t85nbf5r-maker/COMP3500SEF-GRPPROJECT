@@ -1,6 +1,36 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+
+<script id="__vasPauseTimerDuringSelect">
+(function(){
+window.__vasSelectBusyUntil = 0;
+function markBusy(){
+window.__vasSelectBusyUntil = Date.now() + 5000;
+}
+document.addEventListener("pointerdown", function(e){
+if(e.target && e.target.id === "targetCountry") markBusy();
+}, true);
+document.addEventListener("focusin", function(e){
+if(e.target && e.target.id === "targetCountry") markBusy();
+}, true);
+document.addEventListener("change", function(e){
+if(e.target && e.target.id === "targetCountry") window.__vasSelectBusyUntil = 0;
+}, true);
+const origSetInterval = window.setInterval;
+window.setInterval = function(fn, delay){
+if(typeof fn === "function"){
+  const wrapped = function(){
+    const sel = document.getElementById("targetCountry");
+    if(Date.now() < window.__vasSelectBusyUntil || (sel && document.activeElement === sel)) return;
+    return fn.apply(this, arguments);
+  };
+  return origSetInterval.call(window, wrapped, delay);
+}
+return origSetInterval.apply(window, arguments);
+};
+})();
+</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>VAS - Visa Application System</title>
@@ -2823,6 +2853,164 @@ document.addEventListener("DOMContentLoaded",()=>{
 setTimeout(captureOrRestoreBanner,200);
 });
 setInterval(captureOrRestoreBanner,600);
+})();
+</script>
+
+<script id="__vasSelectOpenGuard">
+(function(){
+let pickingRegion=false;
+function getRegionSelect(){
+const form=document.getElementById("appForm")||document;
+const selects=Array.from(form.querySelectorAll("select"));
+return selects.find(s=>{
+  const opts=Array.from(s.options||[]).map(o=>(o.value||"")+" "+(o.textContent||""));
+  return opts.some(t=>/United Kingdom|Singapore|Taiwan|UK|SG|TW/i.test(t));
+})||null;
+}
+function bindRegionGuard(){
+const sel=getRegionSelect();
+if(!sel || sel.dataset.vasGuardBound)return;
+sel.dataset.vasGuardBound="1";
+sel.addEventListener("mousedown",()=>{
+  pickingRegion=true;
+});
+sel.addEventListener("focus",()=>{
+  pickingRegion=true;
+});
+sel.addEventListener("change",()=>{
+  setTimeout(()=>{pickingRegion=false;},150);
+});
+sel.addEventListener("blur",()=>{
+  setTimeout(()=>{pickingRegion=false;},150);
+});
+}
+const origRender=window.renderCountryFields;
+window.renderCountryFields=function(){
+const sel=getRegionSelect();
+if(pickingRegion || (sel && document.activeElement===sel)){
+  return;
+}
+if(typeof origRender==="function")return origRender.apply(this,arguments);
+};
+document.addEventListener("DOMContentLoaded",()=>{
+bindRegionGuard();
+setInterval(bindRegionGuard,800);
+});
+})();
+</script>
+
+<script id="__vasTargetCountryExactLock">
+(function(){
+let picking = false;
+function isPicking(){
+const sel = document.getElementById("targetCountry");
+return Boolean(picking || (sel && document.activeElement === sel));
+}
+function bindSel(){
+const sel = document.getElementById("targetCountry");
+if(!sel || sel.dataset.exactLocked) return;
+sel.dataset.exactLocked = "1";
+sel.addEventListener("pointerdown", () => { picking = true; });
+sel.addEventListener("mousedown", () => { picking = true; });
+sel.addEventListener("focus", () => { picking = true; });
+sel.addEventListener("change", () => { setTimeout(() => { picking = false; }, 120); });
+sel.addEventListener("blur", () => { setTimeout(() => { picking = false; }, 120); });
+const origSetAttr = sel.setAttribute.bind(sel);
+sel.setAttribute = function(name, val){
+  if(isPicking() && (name === "disabled" || name === "style")) return;
+  return origSetAttr(name, val);
+};
+}
+const origRender = window.renderCountryFields;
+window.renderCountryFields = function(){
+if(isPicking()) return;
+if(typeof origRender === "function") return origRender.apply(this, arguments);
+};
+document.addEventListener("DOMContentLoaded", () => {
+bindSel();
+setInterval(bindSel, 500);
+});
+})();
+</script>
+
+<script id="__vasFreezeTargetCountryDOM">
+(function(){
+let menuOpenUntil = 0;
+function keepOpen(ms){
+menuOpenUntil = Math.max(menuOpenUntil, Date.now() + ms);
+}
+function isMenuActive(){
+const sel = document.getElementById("targetCountry");
+return Boolean(Date.now() < menuOpenUntil || (sel && document.activeElement === sel));
+}
+function patchSelect(sel){
+if(!sel || sel.dataset.domFrozen) return;
+sel.dataset.domFrozen = "1";
+["pointerdown", "mousedown", "focus", "keydown"].forEach(evt => {
+  sel.addEventListener(evt, () => keepOpen(4000), true);
+});
+["change", "blur"].forEach(evt => {
+  sel.addEventListener(evt, () => { menuOpenUntil = 0; }, true);
+});
+const origInnerDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+if(origInnerDesc && origInnerDesc.set){
+  Object.defineProperty(sel, "innerHTML", {
+    get: () => origInnerDesc.get.call(sel),
+    set: (v) => { if(!isMenuActive()) origInnerDesc.set.call(sel, v); }
+  });
+}
+Array.from(sel.options).forEach(opt => {
+  const origTextDesc = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+  if(origTextDesc && origTextDesc.set){
+    Object.defineProperty(opt, "textContent", {
+      get: () => origTextDesc.get.call(opt),
+      set: (v) => { if(!isMenuActive()) origTextDesc.set.call(opt, v); }
+    });
+  }
+});
+}
+document.addEventListener("DOMContentLoaded", () => {
+patchSelect(document.getElementById("targetCountry"));
+setInterval(() => patchSelect(document.getElementById("targetCountry")), 400);
+});
+})();
+</script>
+
+<script id="__vasStopTargetCountryClose">
+(function(){
+let holdUntil = 0;
+function markOpen(ms){
+holdUntil = Math.max(holdUntil, Date.now() + ms);
+}
+function isHolding(){
+const sel = document.getElementById("targetCountry");
+return Boolean(Date.now() < holdUntil || (sel && document.activeElement === sel));
+}
+function hookTargetCountry(){
+const sel = document.getElementById("targetCountry");
+if(!sel || sel.dataset.stopCloseHooked) return;
+sel.dataset.stopCloseHooked = "1";
+["pointerdown", "mousedown", "click", "focus", "keydown"].forEach(function(ev){
+  sel.addEventListener(ev, function(){ markOpen(5000); }, true);
+});
+sel.addEventListener("change", function(){
+  setTimeout(function(){ holdUntil = 0; }, 180);
+}, true);
+const origBlur = sel.blur.bind(sel);
+sel.blur = function(){
+  if(isHolding()) return;
+  return origBlur();
+};
+}
+const origRender = window.renderCountryFields;
+window.renderCountryFields = function(){
+if(isHolding()) return;
+if(typeof origRender === "function") return origRender.apply(this, arguments);
+};
+document.addEventListener("DOMContentLoaded", function(){
+hookTargetCountry();
+setInterval(hookTargetCountry, 400);
+});
 })();
 </script>
 </body>
