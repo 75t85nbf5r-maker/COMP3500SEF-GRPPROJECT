@@ -2791,5 +2791,39 @@ restoreIfNeeded();
 document.addEventListener("DOMContentLoaded",attachObserver);
 })();
 </script>
+
+<script id="__vasBannerKeep">
+(function(){
+let savedBannerText="";
+function captureOrRestoreBanner(){
+const work=document.getElementById("workspaceSection");
+if(!work)return;
+const candidates=Array.from(work.querySelectorAll("div, p, span"));
+const bannerEl=candidates.find(el=>{
+  if(el.children.length>1)return false;
+  const t=(el.textContent||"").trim();
+  return t.startsWith("Logged in as ") || t==="Welcome!";
+});
+if(!bannerEl)return;
+const cur=(bannerEl.textContent||"").trim();
+if(cur.startsWith("Logged in as ")){
+  savedBannerText=cur;
+}else if(cur==="Welcome!" && savedBannerText){
+  bannerEl.textContent=savedBannerText;
+}
+}
+const orig=window.changeLanguage;
+window.changeLanguage=function(lang){
+if(typeof orig==="function")orig(lang);
+captureOrRestoreBanner();
+setTimeout(captureOrRestoreBanner,80);
+setTimeout(captureOrRestoreBanner,250);
+};
+document.addEventListener("DOMContentLoaded",()=>{
+setTimeout(captureOrRestoreBanner,200);
+});
+setInterval(captureOrRestoreBanner,600);
+})();
+</script>
 </body>
 </html>
