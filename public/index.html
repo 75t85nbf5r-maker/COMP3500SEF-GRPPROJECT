@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script id="__vasEarlyAlertGuard">
+(function(){
+  const origAlert = window.alert;
+  window.alert = function(m){
+    const txt = String(m == null ? "" : m).trim();
+    if(/^(prtfin|profile)$/i.test(txt)) return;
+    return origAlert.call(window, m);
+  };
+})();
+</script>
 
 <script id="__vasPauseTimerDuringSelect">
 (function(){
@@ -3144,175 +3154,13 @@ setInterval(runSync, 350);
 })();
 </script>
 
-<script id="__vasAfterRegisterFix">
-(function(){
-function ensureVisibleContent(){
-const body = document.body;
-if(!body) return;
-const mainCandidates = Array.from(body.children).filter(el => {
-  if(["SCRIPT","STYLE","LINK"].includes(el.tagName)) return false;
-  if(el.id === "__vasAfterRegisterFix") return false;
-  const txt = (el.innerText || "").trim();
-  return txt.length > 0 || el.querySelector("button, input, form, select");
-});
-const anyVisible = mainCandidates.some(el => {
-  const st = window.getComputedStyle(el);
-  return st.display !== "none" && st.visibility !== "hidden" && el.offsetHeight > 40;
-});
-if(!anyVisible){
-  mainCandidates.forEach(el => {
-    const st = window.getComputedStyle(el);
-    if(st.display === "none") el.style.display = "block";
-    if(st.visibility === "hidden") el.style.visibility = "visible";
-  });
-  if(typeof window.renderApp === "function") window.renderApp();
-  if(typeof window.render === "function") window.render();
-  if(typeof window.updateUI === "function") window.updateUI();
-}
-}
 
-document.addEventListener("click", function(){
-setTimeout(ensureVisibleContent, 120);
-setTimeout(ensureVisibleContent, 450);
-setTimeout(ensureVisibleContent, 900);
-}, true);
 
-document.addEventListener("DOMContentLoaded", function(){
-setInterval(ensureVisibleContent, 500);
-});
-})();
-</script>
 
-<script id="__vasRegisterWhiteGuard">
-(function(){
-const origFetch = window.fetch;
-window.fetch = async function(url, opts){
-const res = await origFetch.apply(this, arguments);
-if(typeof url === "string" && url.indexOf("/api/auth/register") !== -1){
-  setTimeout(function(){
-    const regModal = document.getElementById("registerModal");
-    if(regModal && res.ok) regModal.classList.remove("open");
-    document.querySelectorAll("body > div, body > main, body > section").forEach(function(el){
-      if(el.id !== "registerModal" && el.id !== "loginModal"){
-        const st = window.getComputedStyle(el);
-        if(st.display === "none" && el.innerText && el.innerText.trim().length > 0){
-          el.style.display = "";
-        }
-      }
-    });
-  }, 200);
-}
-return res;
-};
-})();
-</script>
 
-<script id="__vasPostLoginEnFix">
-(function(){
-function showPostLoginWorkspace(){
-const langSel = document.getElementById("langSelect");
-const lang = (langSel && langSel.value) || "en";
-if(lang !== "en") return;
 
-const candidates = Array.from(document.querySelectorAll("main, section, form, .container, .dashboard, .workspace, #app, #mainContent, #portalView, body > div"));
-let hasVisibleContent = false;
-for(let i = 0; i < candidates.length; i++){
-  const el = candidates[i];
-  if(!el || el.id === "loginModal" || el.id === "registerModal") continue;
-  const st = window.getComputedStyle(el);
-  const txt = (el.innerText || "").trim();
-  if(st.display !== "none" && st.visibility !== "hidden" && el.offsetHeight > 80 && txt.length > 20){
-    hasVisibleContent = true;
-    break;
-  }
-}
 
-if(!hasVisibleContent){
-  for(let i = 0; i < candidates.length; i++){
-    const el = candidates[i];
-    if(!el || el.id === "loginModal" || el.id === "registerModal") continue;
-    const st = window.getComputedStyle(el);
-    const txt = (el.innerText || "").trim();
-    if(txt.length > 0 && (st.display === "none" || st.visibility === "hidden")){
-      el.style.display = "block";
-      el.style.visibility = "visible";
-    }
-  }
-  if(typeof window.renderDashboard === "function") window.renderDashboard();
-  if(typeof window.renderWorkspace === "function") window.renderWorkspace();
-  if(typeof window.renderApp === "function") window.renderApp();
-  if(typeof window.render === "function") window.render();
-}
-}
 
-const origFetch = window.fetch;
-window.fetch = async function(url, opts){
-const res = await origFetch.apply(this, arguments);
-if(typeof url === "string" && (url.indexOf("/api/auth/login") !== -1 || url.indexOf("/api/auth/register") !== -1)){
-  setTimeout(showPostLoginWorkspace, 150);
-  setTimeout(showPostLoginWorkspace, 500);
-  setTimeout(showPostLoginWorkspace, 1000);
-}
-return res;
-};
-
-document.addEventListener("click", function(){
-setTimeout(showPostLoginWorkspace, 200);
-}, true);
-
-document.addEventListener("DOMContentLoaded", function(){
-setInterval(showPostLoginWorkspace, 500);
-});
-})();
-</script>
-
-<script id="__vasHideHomeAfterReg">
-(function(){
-function isLoggedInView(){
-const bodyText = (document.body && document.body.innerText) || "";
-const hasLogout = /logged in as|log out|登出|注销/i.test(bodyText);
-const hasForm = Boolean(document.getElementById("appForm") || document.getElementById("targetCountry"));
-return Boolean(hasLogout && hasForm);
-}
-
-function hideHomeHeroAndCards(){
-if(!isLoggedInView()) return;
-const cards = document.querySelectorAll(".portal-card, .portal-cards, [class*='portal-card']");
-cards.forEach(function(el){
-  el.style.display = "none";
-});
-const headings = Array.from(document.querySelectorAll("h1, h2, h3, div, p"));
-headings.forEach(function(el){
-  if(el.children.length > 2) return;
-  const t = (el.innerText || "").trim();
-  if(/welcome to use visa application system|歡迎使用簽證申請系統|欢迎使用签证申请系统/i.test(t)){
-    el.style.display = "none";
-  }
-});
-}
-
-const origFetch = window.fetch;
-window.fetch = async function(url, opts){
-const res = await origFetch.apply(this, arguments);
-if(typeof url === "string" && (url.indexOf("/api/auth/register") !== -1 || url.indexOf("/api/auth/login") !== -1)){
-  setTimeout(hideHomeHeroAndCards, 150);
-  setTimeout(hideHomeHeroAndCards, 500);
-}
-return res;
-};
-
-document.addEventListener("change", function(e){
-if(e.target && e.target.id === "langSelect"){
-  setTimeout(hideHomeHeroAndCards, 120);
-}
-}, true);
-
-document.addEventListener("DOMContentLoaded", function(){
-hideHomeHeroAndCards();
-setInterval(hideHomeHeroAndCards, 400);
-});
-})();
-</script>
 
 <script id="__vasTargetCountryOptionsI18n">
 (function(){
@@ -3360,6 +3208,110 @@ setInterval(hideHomeHeroAndCards, 400);
     syncTargetCountryOptions();
     setInterval(syncTargetCountryOptions, 450);
   });
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script id="__vasFinalStableFlow">
+(function(){
+let allowProfile = false;
+
+document.addEventListener("click", function(ev){
+const btn = ev.target && ev.target.closest ? ev.target.closest("button, a, div") : null;
+if(!btn) return;
+const oc = btn.getAttribute("onclick") || "";
+const txt = (btn.textContent || "").trim();
+if(/openUserProfile|openProfileModal/i.test(oc) || /^profile$/i.test(txt)){
+  allowProfile = true;
+  setTimeout(function(){ allowProfile = false; }, 1000);
+}
+}, true);
+
+function syncViews(){
+const homeEl = document.getElementById("homepageView");
+const workEl = document.getElementById("workspaceSection");
+const formEl = document.getElementById("appForm");
+const pm = document.getElementById("profileModal");
+
+if(pm && pm.classList.contains("open") && !allowProfile){
+  pm.classList.remove("open");
+}
+
+const bodyTxt = (document.body && document.body.innerText) || "";
+const hasBanner = /logged in as/i.test(bodyTxt);
+const loggedIn = Boolean((typeof currentUser !== "undefined" && currentUser) || hasBanner);
+
+if(homeEl && workEl){
+  if(loggedIn){
+    homeEl.style.display = "none";
+    workEl.style.display = "block";
+    if(formEl){
+      formEl.style.display = "block";
+      let p = formEl.parentElement;
+      while(p && p !== workEl && p !== document.body){
+        if(window.getComputedStyle(p).display === "none"){
+          p.style.display = "block";
+        }
+        p = p.parentElement;
+      }
+    }
+  } else {
+    homeEl.style.display = "flex";
+    workEl.style.display = "none";
+  }
+}
+}
+
+const origUpdate = window.updateViewState;
+window.updateViewState = function(){
+const r = typeof origUpdate === "function" ? origUpdate.apply(this, arguments) : undefined;
+syncViews();
+setTimeout(syncViews, 60);
+return r;
+};
+
+const origLogout = window.logoutUser;
+window.logoutUser = function(){
+try {
+  if(typeof currentUser !== "undefined") currentUser = null;
+} catch(e) {}
+const r = typeof origLogout === "function" ? origLogout.apply(this, arguments) : undefined;
+const homeEl = document.getElementById("homepageView");
+const workEl = document.getElementById("workspaceSection");
+if(homeEl) homeEl.style.display = "flex";
+if(workEl) workEl.style.display = "none";
+syncViews();
+return r;
+};
+
+document.addEventListener("change", function(e){
+if(e.target && e.target.id === "langSelect"){
+  setTimeout(syncViews, 50);
+  setTimeout(syncViews, 180);
+}
+}, true);
+
+document.addEventListener("DOMContentLoaded", function(){
+syncViews();
+setInterval(syncViews, 300);
+});
 })();
 </script>
 </body>
