@@ -3013,5 +3013,305 @@ setInterval(hookTargetCountry, 400);
 });
 })();
 </script>
+
+
+
+
+
+
+
+<script id="__vasAuthModalsI18n">
+(function(){
+const HK = {
+"Login Account (Student Portal)": "登入帳戶(學生登入)",
+"Login Account: (Student Portal)": "登入帳戶(學生登入)",
+"Login Account (Immigration Officer / Admin Portal)": "登入帳戶(入境處人員/管理員)",
+"Login Account: (Immigration Officer / Admin Portal)": "登入帳戶(入境處人員/管理員)",
+"Account: (Username / Email)": "帳戶(用戶名稱/郵箱)",
+"Account (Username / Email):": "帳戶(用戶名稱/郵箱)",
+"Account (Username / Email)": "帳戶(用戶名稱/郵箱)",
+"Password": "密碼",
+"Password:": "密碼",
+"Verification: (Enter the random code shown)": "驗證:輸入隨機驗證碼",
+"Verification (Enter the random code shown):": "驗證:輸入隨機驗證碼",
+"Verification (Enter the random code shown)": "驗證:輸入隨機驗證碼",
+"Login": "登入",
+"Register Account": "註冊新帳戶",
+"Name": "用戶名稱",
+"Name:": "用戶名稱",
+"Email": "郵箱",
+"Email:": "郵箱",
+"Send Code": "傳送驗證碼",
+"Email Verification Code": "輸入驗證碼",
+"Email Verification Code:": "輸入驗證碼",
+"Role": "身份",
+"Role:": "身份",
+"Student / Applicant": "學生/申請人",
+"Student/Applicant": "學生/申請人",
+"Immigration Officer": "入境處人員",
+"Admin": "管理員",
+"Confirm Password (Re-enter Password)": "確認密碼(請輸入以上密碼)",
+"Confirm Password (Re-enter Password):": "確認密碼(請輸入以上密碼)",
+"Complete Registration": "完成註冊"
+};
+
+const CN = {
+"Login Account (Student Portal)": "登录账户(学生登录)",
+"Login Account: (Student Portal)": "登录账户(学生登录)",
+"Login Account (Immigration Officer / Admin Portal)": "登录账户(入境处人员/管理员)",
+"Login Account: (Immigration Officer / Admin Portal)": "登录账户(入境处人员/管理员)",
+"Account: (Username / Email)": "账户(用户名/邮箱)",
+"Account (Username / Email):": "账户(用户名/邮箱)",
+"Account (Username / Email)": "账户(用户名/邮箱)",
+"Password": "密码",
+"Password:": "密码",
+"Verification: (Enter the random code shown)": "验证:输入随机验证码",
+"Verification (Enter the random code shown):": "验证:输入随机验证码",
+"Verification (Enter the random code shown)": "验证:输入随机验证码",
+"Login": "登录",
+"Register Account": "注册新账户",
+"Name": "用户名称",
+"Name:": "用户名称",
+"Email": "邮箱",
+"Email:": "邮箱",
+"Send Code": "发送验证码",
+"Email Verification Code": "输入验证码",
+"Email Verification Code:": "输入验证码",
+"Role": "身份",
+"Role:": "身份",
+"Student / Applicant": "学生/申请人",
+"Student/Applicant": "学生/申请人",
+"Immigration Officer": "入境处人员",
+"Admin": "管理员",
+"Confirm Password (Re-enter Password)": "确认密码(请输入以上密码)",
+"Confirm Password (Re-enter Password):": "确认密码(请输入以上密码)",
+"Complete Registration": "完成注册"
+};
+
+function norm(s){
+return (s || "").replace(/s+/g, " ").trim();
+}
+
+function stripColon(s){
+return norm(s).replace(/s*:s*$/, "").trim();
+}
+
+function getLang(){
+const sel = document.getElementById("langSelect");
+return (sel && sel.value) || "en";
+}
+
+function findEnKey(text){
+const rawN = norm(text);
+const noColonN = stripColon(text);
+const keys = Object.keys(HK);
+for(let i = 0; i < keys.length; i++){
+  const k = keys[i];
+  if(norm(k) === rawN || stripColon(k) === noColonN || norm(HK[k]) === rawN || norm(CN[k]) === rawN){
+    return k;
+  }
+}
+return null;
+}
+
+function syncTextNodes(lang){
+const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+let node;
+while((node = walker.nextNode())){
+  const pTag = node.parentElement && node.parentElement.tagName;
+  if(pTag === "SCRIPT" || pTag === "STYLE") continue;
+  const key = findEnKey(node.nodeValue);
+  if(!key) continue;
+  const target = lang === "en" ? key : (lang === "zh-CN" ? CN[key] : HK[key]);
+  if(target && norm(node.nodeValue) !== norm(target)){
+    node.nodeValue = target;
+  }
+}
+}
+
+function runSync(){
+syncTextNodes(getLang());
+}
+
+document.addEventListener("click", function(){
+setTimeout(runSync, 25);
+setTimeout(runSync, 120);
+}, true);
+document.addEventListener("DOMContentLoaded", function(){
+runSync();
+setInterval(runSync, 350);
+});
+})();
+</script>
+
+<script id="__vasAfterRegisterFix">
+(function(){
+function ensureVisibleContent(){
+const body = document.body;
+if(!body) return;
+const mainCandidates = Array.from(body.children).filter(el => {
+  if(["SCRIPT","STYLE","LINK"].includes(el.tagName)) return false;
+  if(el.id === "__vasAfterRegisterFix") return false;
+  const txt = (el.innerText || "").trim();
+  return txt.length > 0 || el.querySelector("button, input, form, select");
+});
+const anyVisible = mainCandidates.some(el => {
+  const st = window.getComputedStyle(el);
+  return st.display !== "none" && st.visibility !== "hidden" && el.offsetHeight > 40;
+});
+if(!anyVisible){
+  mainCandidates.forEach(el => {
+    const st = window.getComputedStyle(el);
+    if(st.display === "none") el.style.display = "block";
+    if(st.visibility === "hidden") el.style.visibility = "visible";
+  });
+  if(typeof window.renderApp === "function") window.renderApp();
+  if(typeof window.render === "function") window.render();
+  if(typeof window.updateUI === "function") window.updateUI();
+}
+}
+
+document.addEventListener("click", function(){
+setTimeout(ensureVisibleContent, 120);
+setTimeout(ensureVisibleContent, 450);
+setTimeout(ensureVisibleContent, 900);
+}, true);
+
+document.addEventListener("DOMContentLoaded", function(){
+setInterval(ensureVisibleContent, 500);
+});
+})();
+</script>
+
+<script id="__vasRegisterWhiteGuard">
+(function(){
+const origFetch = window.fetch;
+window.fetch = async function(url, opts){
+const res = await origFetch.apply(this, arguments);
+if(typeof url === "string" && url.indexOf("/api/auth/register") !== -1){
+  setTimeout(function(){
+    const regModal = document.getElementById("registerModal");
+    if(regModal && res.ok) regModal.classList.remove("open");
+    document.querySelectorAll("body > div, body > main, body > section").forEach(function(el){
+      if(el.id !== "registerModal" && el.id !== "loginModal"){
+        const st = window.getComputedStyle(el);
+        if(st.display === "none" && el.innerText && el.innerText.trim().length > 0){
+          el.style.display = "";
+        }
+      }
+    });
+  }, 200);
+}
+return res;
+};
+})();
+</script>
+
+<script id="__vasPostLoginEnFix">
+(function(){
+function showPostLoginWorkspace(){
+const langSel = document.getElementById("langSelect");
+const lang = (langSel && langSel.value) || "en";
+if(lang !== "en") return;
+
+const candidates = Array.from(document.querySelectorAll("main, section, form, .container, .dashboard, .workspace, #app, #mainContent, #portalView, body > div"));
+let hasVisibleContent = false;
+for(let i = 0; i < candidates.length; i++){
+  const el = candidates[i];
+  if(!el || el.id === "loginModal" || el.id === "registerModal") continue;
+  const st = window.getComputedStyle(el);
+  const txt = (el.innerText || "").trim();
+  if(st.display !== "none" && st.visibility !== "hidden" && el.offsetHeight > 80 && txt.length > 20){
+    hasVisibleContent = true;
+    break;
+  }
+}
+
+if(!hasVisibleContent){
+  for(let i = 0; i < candidates.length; i++){
+    const el = candidates[i];
+    if(!el || el.id === "loginModal" || el.id === "registerModal") continue;
+    const st = window.getComputedStyle(el);
+    const txt = (el.innerText || "").trim();
+    if(txt.length > 0 && (st.display === "none" || st.visibility === "hidden")){
+      el.style.display = "block";
+      el.style.visibility = "visible";
+    }
+  }
+  if(typeof window.renderDashboard === "function") window.renderDashboard();
+  if(typeof window.renderWorkspace === "function") window.renderWorkspace();
+  if(typeof window.renderApp === "function") window.renderApp();
+  if(typeof window.render === "function") window.render();
+}
+}
+
+const origFetch = window.fetch;
+window.fetch = async function(url, opts){
+const res = await origFetch.apply(this, arguments);
+if(typeof url === "string" && (url.indexOf("/api/auth/login") !== -1 || url.indexOf("/api/auth/register") !== -1)){
+  setTimeout(showPostLoginWorkspace, 150);
+  setTimeout(showPostLoginWorkspace, 500);
+  setTimeout(showPostLoginWorkspace, 1000);
+}
+return res;
+};
+
+document.addEventListener("click", function(){
+setTimeout(showPostLoginWorkspace, 200);
+}, true);
+
+document.addEventListener("DOMContentLoaded", function(){
+setInterval(showPostLoginWorkspace, 500);
+});
+})();
+</script>
+
+<script id="__vasHideHomeAfterReg">
+(function(){
+function isLoggedInView(){
+const bodyText = (document.body && document.body.innerText) || "";
+const hasLogout = /logged in as|log out|登出|注销/i.test(bodyText);
+const hasForm = Boolean(document.getElementById("appForm") || document.getElementById("targetCountry"));
+return Boolean(hasLogout && hasForm);
+}
+
+function hideHomeHeroAndCards(){
+if(!isLoggedInView()) return;
+const cards = document.querySelectorAll(".portal-card, .portal-cards, [class*='portal-card']");
+cards.forEach(function(el){
+  el.style.display = "none";
+});
+const headings = Array.from(document.querySelectorAll("h1, h2, h3, div, p"));
+headings.forEach(function(el){
+  if(el.children.length > 2) return;
+  const t = (el.innerText || "").trim();
+  if(/welcome to use visa application system|歡迎使用簽證申請系統|欢迎使用签证申请系统/i.test(t)){
+    el.style.display = "none";
+  }
+});
+}
+
+const origFetch = window.fetch;
+window.fetch = async function(url, opts){
+const res = await origFetch.apply(this, arguments);
+if(typeof url === "string" && (url.indexOf("/api/auth/register") !== -1 || url.indexOf("/api/auth/login") !== -1)){
+  setTimeout(hideHomeHeroAndCards, 150);
+  setTimeout(hideHomeHeroAndCards, 500);
+}
+return res;
+};
+
+document.addEventListener("change", function(e){
+if(e.target && e.target.id === "langSelect"){
+  setTimeout(hideHomeHeroAndCards, 120);
+}
+}, true);
+
+document.addEventListener("DOMContentLoaded", function(){
+hideHomeHeroAndCards();
+setInterval(hideHomeHeroAndCards, 400);
+});
+})();
+</script>
 </body>
 </html>
