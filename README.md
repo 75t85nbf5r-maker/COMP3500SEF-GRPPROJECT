@@ -24,6 +24,35 @@ A Node.js, Express, and MongoDB web application designed to streamline student v
 - **Node.js** (v18+ recommended)
 - **MongoDB Atlas** cluster (or local MongoDB instance)[cite: 8]
 
+## Operation Guides
+
+Windows:
+Step 1: Download the folder from GitHub and unzip it to the Desktop.
+Step 2: Right click the folder --> App extensions --> Open in Terminal
+Step 3: npm install
+Step 4: notepad .env (Create a new file and save it)
+
+PORT=8099
+MONGO_URI=
+
+Step 5: node seed.js
+Step 6: node server.js
+Step 7: Paste the link into a browser.
+
+Mac: 
+Step 1: Download the folder from GitHub and unzip it to the Desktop.
+Step 2: Right click the folder --> New Terminal at Folder
+Step 3: npm install
+Step 4: touch .env
+Step 5: open -e .env
+
+PORT=8099
+MONGO_URI=
+
+Step 6: node seed.js
+Step 7: node server.js
+Step 8: Paste the link into a browser.
+
 ## Setup & Installation
 
 1. **Install dependencies**
