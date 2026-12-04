@@ -4994,5 +4994,49 @@ setInterval(syncViews, 2500);
   });
 })();
 </script>
+<script id="__vasFixDefaultPending">
+(function(){
+  if (window.__vasFixDefaultPendingDone) return;
+  window.__vasFixDefaultPendingDone = true;
+
+  function findFilterSelect(){
+    var selects = Array.prototype.slice.call(document.querySelectorAll("select"));
+    return selects.find(function(s){
+      var opts = Array.prototype.slice.call(s.options || []);
+      return opts.some(function(o){ return /unapproved|pending/i.test(o.value || o.textContent || ""); }) &&
+             opts.some(function(o){ return /all/i.test(o.value || o.textContent || ""); });
+    }) || null;
+  }
+
+  function applyPendingDefault(){
+    var sel = findFilterSelect();
+    if (!sel) return;
+    var target = Array.prototype.slice.call(sel.options || []).find(function(o){
+      return /unapproved.*pending|^pending$/i.test((o.value || o.textContent || "").trim());
+    });
+    if (target && sel.value !== target.value) {
+      sel.value = target.value;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  var appliedOnce = false;
+  var obs = new MutationObserver(function(){
+    if (appliedOnce) return;
+    var sel = findFilterSelect();
+    if (sel && sel.options && sel.options.length > 1) {
+      appliedOnce = true;
+      setTimeout(applyPendingDefault, 60);
+      setTimeout(applyPendingDefault, 250);
+    }
+  });
+
+  if (document.documentElement) {
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
+  window.addEventListener("DOMContentLoaded", function(){ setTimeout(applyPendingDefault, 120); });
+  window.addEventListener("load", function(){ setTimeout(applyPendingDefault, 200); });
+})();
+</script>
 </body>
 </html>
