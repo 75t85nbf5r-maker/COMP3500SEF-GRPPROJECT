@@ -3510,5 +3510,105 @@ setInterval(syncViews, 2500);
   window.renderCountryFields();
 })();
 </script>
+<script id="__vasCountryReqList">
+(function(){
+  var REQ_MAP = {
+    UK: [
+      "Required: Valid passport & Confirmation of Acceptance for Studies (CAS)",
+      "Conditional: Financial proof (28-day rule / sponsor consent), ATAS certificate, TB test, or under-18 parental consent & birth certificate"
+    ],
+    SG: [
+      "Required: Valid passport, approved full-time course offer, and IPA letter / application details",
+      "Conditional: ICA-compliant photo, medical examination or vaccination record; issuance/entry fees apply after approval"
+    ],
+    TW: [
+      "Required: Valid passport/travel document, admission letter, academic records, and financial proof",
+      "Conditional: Health check certificate & route-specific permit/visa docs (HK/Macao online entry permit vs. foreign resident student visa)"
+    ]
+  };
+  function detectCode(sel){
+    if (!sel) return "UK";
+    var idx = sel.selectedIndex;
+    var optText = (sel.options && idx >= 0 && sel.options[idx]) ? (sel.options[idx].text || "") : "";
+    var txt = ((sel.value || "") + " " + optText).trim();
+    if (/\bSG\b|Singapore|新加坡/i.test(txt)) return "SG";
+    if (/\bTW\b|Taiwan|台灣|台湾/i.test(txt)) return "TW";
+    return "UK";
+  }
+  function injectReqList(){
+    var sel = document.getElementById("targetCountry");
+    var box = document.getElementById("countrySpecificBox");
+    if (!sel || !box) return;
+    var code = detectCode(sel);
+    var items = REQ_MAP[code] || REQ_MAP.UK;
+    var listEl = box.querySelector("#vasCountryReqBullets");
+    if (!listEl) {
+      listEl = document.createElement("ul");
+      listEl.id = "vasCountryReqBullets";
+      listEl.style.cssText = "margin:8px 0 4px 18px;padding:0;font-size:12.5px;line-height:1.45;";
+      box.appendChild(listEl);
+    }
+    var nextHtml = items.map(function(t){ return "<li>" + t + "</li>"; }).join("");
+    if (listEl.innerHTML !== nextHtml) {
+      listEl.innerHTML = nextHtml;
+    }
+  }
+  document.addEventListener("change", function(e){
+    if (e.target && e.target.id === "targetCountry") {
+      setTimeout(injectReqList, 30);
+      setTimeout(injectReqList, 160);
+    }
+  }, true);
+  setInterval(injectReqList, 800);
+  injectReqList();
+})();
+</script>
+<script id="__vasCountryUploadSlot">
+(function(){
+  function detectCode(sel){
+    if (!sel) return "UK";
+    var idx = sel.selectedIndex;
+    var optText = (sel.options && idx >= 0 && sel.options[idx]) ? (sel.options[idx].text || "") : "";
+    var txt = ((sel.value || "") + " " + optText).trim();
+    if (/\bSG\b|Singapore|新加坡/i.test(txt)) return "SG";
+    if (/\bTW\b|Taiwan|台灣|台湾/i.test(txt)) return "TW";
+    return "UK";
+  }
+  function ensureUploadSlot(){
+    var sel = document.getElementById("targetCountry");
+    var box = document.getElementById("countrySpecificBox");
+    if (!sel || !box) return;
+    var code = detectCode(sel);
+    var slot = box.querySelector("#vasCountryUploadBox");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.id = "vasCountryUploadBox";
+      slot.style.cssText = "margin-top:8px;padding-top:8px;border-top:1px dashed rgba(15,23,42,0.2);font-size:12.5px;";
+      box.appendChild(slot);
+    }
+    var labelText = code === "SG"
+      ? "Upload SG Supporting File (Offer / IPA / Photo / Medical):"
+      : (code === "TW"
+          ? "Upload TW Supporting File (Admission / Transcript / Permit / Health Check):"
+          : "Upload UK Supporting File (CAS / Funds / ATAS / TB / Consent):");
+    var existingInput = slot.querySelector("input[type=file]");
+    if (!existingInput) {
+      slot.innerHTML = "<label style=\"display:block;font-weight:600;margin-bottom:4px;\">" + labelText + "</label>" +
+        "<input type=\"file\" id=\"countryExtraFile\" accept=\".pdf,.jpg,.jpeg,.png\" />";
+    } else {
+      var lbl = slot.querySelector("label");
+      if (lbl && lbl.textContent !== labelText) lbl.textContent = labelText;
+    }
+  }
+  document.addEventListener("change", function(e){
+    if (e.target && e.target.id === "targetCountry") {
+      setTimeout(ensureUploadSlot, 30);
+      setTimeout(ensureUploadSlot, 160);
+    }
+  }, true);
+  setInterval(ensureUploadSlot, 800);
+  ensureUploadSlot();
+})();
+</script>
 </body>
 </html>
