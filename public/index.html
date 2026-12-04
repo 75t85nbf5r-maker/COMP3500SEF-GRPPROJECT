@@ -5259,5 +5259,66 @@ setInterval(syncViews, 2500);
   }
 })();
 </script>
+<script id="__vasFixUploadBtnTrilingual">
+(function(){
+  if (window.__vasFixUploadBtnTrilingualDone) return;
+  window.__vasFixUploadBtnTrilingualDone = true;
+
+  const LABELS = {
+    en: "Upload / Re-upload File",
+    tw: "上傳 / 重新上傳檔案",
+    cn: "上传 / 重新上传文件"
+  };
+
+  function detectLang(){
+    const sel = document.getElementById("langSelect") ||
+      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
+    const val = sel ? String(sel.value || "").trim().toLowerCase() : "";
+    const txt = (sel && sel.selectedOptions && sel.selectedOptions[0])
+      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
+      : "";
+    const probe = val + " " + txt;
+    if (/zh[-_]?cn|hans|简体|简中/.test(probe)) return "cn";
+    if (/zh[-_]?tw|zh[-_]?hk|hant|繁體|繁体/.test(probe)) return "tw";
+    if (/^en|english/.test(probe)) return "en";
+
+    const bodyTxt = (document.body && document.body.innerText) || "";
+    if (/逗留期限计算器/.test(bodyTxt)) return "cn";
+    if (/逗留期限計算器/.test(bodyTxt)) return "tw";
+    return "en";
+  }
+
+  function syncUploadBtnText(){
+    const lang = detectLang();
+    const target = LABELS[lang] || LABELS.en;
+    const btns = Array.from(document.querySelectorAll("button, input[type='button'], input[type='submit']"));
+    btns.forEach(btn => {
+      const raw = btn.tagName === "INPUT" ? (btn.value || "") : (btn.textContent || "");
+      const normalized = raw.replace(/s+/g, " ").replace(/／/g, "/").trim();
+      if (
+        normalized === "上傳 / 重新上傳檔案" ||
+        normalized === "上傳/重新上傳檔案" ||
+        normalized === "上传 / 重新上传文件" ||
+        normalized === "上传/重新上传文件" ||
+        normalized === "Upload / Re-upload File" ||
+        normalized === "Upload/Re-upload File"
+      ) {
+        if (btn.tagName === "INPUT") {
+          if (btn.value !== target) btn.value = target;
+        } else if (btn.textContent.trim() !== target) {
+          btn.textContent = target;
+        }
+      }
+    });
+  }
+
+  syncUploadBtnText();
+  setInterval(syncUploadBtnText, 200);
+  document.addEventListener("change", () => setTimeout(syncUploadBtnText, 40));
+  if (window.MutationObserver) {
+    new MutationObserver(syncUploadBtnText).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  }
+})();
+</script>
 </body>
 </html>
