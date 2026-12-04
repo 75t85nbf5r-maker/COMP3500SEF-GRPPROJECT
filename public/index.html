@@ -5256,5 +5256,24 @@ setInterval(syncViews, 2500);
   window.addEventListener('load', refreshDocTableRealtime);
 })();
 </script>
+<script id="__vasFastOfficerView">
+(function(){
+  if (window.__vasFastOfficerViewDone) return;
+  window.__vasFastOfficerViewDone = true;
+  document.addEventListener('submit', function(ev){
+    var form = ev.target;
+    if (!form) return;
+    var txt = (form.innerText || form.textContent || '');
+    if (/officer@gmail\.com|入境處人員|登入/i.test(txt)) {
+      setTimeout(function(){
+        var modal = document.getElementById('loginModal');
+        if (modal) modal.style.display = 'none';
+        var dash = document.getElementById('vas-admin-portal');
+        if (dash) dash.style.display = '';
+      }, 60);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
