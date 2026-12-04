@@ -292,9 +292,7 @@ router.post('/documents', async (req, res) => {
       wrote = true;
     }
 
-    if (!wrote) {
-      fs.writeFileSync(diskPath, fallbackBytes);
-    }
+    if (!wrote) { if (req.file && req.file.buffer && req.file.buffer.length > 0) { fs.writeFileSync(diskPath, req.file.buffer); } else if (b.fileData && typeof b.fileData === "string" && b.fileData.includes(",")) { fs.writeFileSync(diskPath, Buffer.from(b.fileData.split(",")[1], "base64")); } else { fs.writeFileSync(diskPath, fallbackBytes); } }
 
     const filePath = '/uploads/' + savedName;
 
