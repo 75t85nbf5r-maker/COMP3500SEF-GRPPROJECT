@@ -532,141 +532,6 @@ body.vas-is-admin [id*="completed-cases"] {
   display: none !important;
 }
 </style>
-<script id="__vasFixCleanDocModal">
-(function(){
-  if (window.__vasFixCleanDocModalReady) return;
-  window.__vasFixCleanDocModalReady = true;
-
-  function ensureModal(){
-    var modal = document.getElementById("admin-doc-modal");
-    if (!modal) {
-      var host = document.createElement("div");
-      host.innerHTML = '<div id="admin-doc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:2147483647;align-items:center;justify-content:center;"><div style="background:#fff;padding:20px;border-radius:10px;max-width:740px;width:92%;max-height:85vh;overflow:auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;">Uploaded Documents</h3><button id="close-doc-modal" type="button" style="padding:5px 12px;cursor:pointer;">Close</button></div><div id="admin-doc-content"></div></div></div>';
-      modal = host.firstElementChild;
-      (document.body || document.documentElement).appendChild(modal);
-    }
-    var body = document.getElementById("admin-doc-content");
-    if (!body) {
-      var box = modal.querySelector("div:last-child") || modal;
-      body = document.createElement("div");
-      body.id = "admin-doc-content";
-      box.appendChild(body);
-    }
-    return { modal: modal, body: body };
-  }
-
-  function openModal(){
-    var ref = ensureModal();
-    ref.modal.hidden = false;
-    ref.modal.removeAttribute("hidden");
-    ref.modal.style.setProperty("display", "flex", "important");
-    ref.modal.style.setProperty("visibility", "visible", "important");
-    ref.modal.style.setProperty("opacity", "1", "important");
-    ref.modal.style.setProperty("pointer-events", "auto", "important");
-    ref.modal.style.setProperty("z-index", "2147483647", "important");
-  }
-
-  function closeModal(){
-    var ref = ensureModal();
-    ref.modal.style.setProperty("display", "none", "important");
-  }
-
-  function toWebPath(raw){
-    if (!raw || typeof raw !== "string") return "";
-    var s = raw.trim();
-    if (!s) return "";
-    if (s.indexOf("data:image/") === 0 || s.indexOf("http://") === 0 || s.indexOf("https://") === 0) return s;
-    s = s.replace(/\\/g, "/").replace(/^\.\//, "");
-    if (s.toLowerCase().indexOf("public/") === 0) s = s.slice(7);
-    if (s.charAt(0) !== "/") s = "/" + s;
-    return s;
-  }
-
-  function renderDocs(docs){
-    var ref = ensureModal();
-    if (!Array.isArray(docs) || !docs.length) {
-      ref.body.innerHTML = '<p style="color:#57606a;margin:0;">No documents uploaded.</p>';
-      return;
-    }
-    ref.body.innerHTML = docs.map(function(d, idx){
-      var item = (d && typeof d === "object") ? d : { filePath: String(d) };
-      var docType = item.documentType || item.docType || item.type || item.fileName || item.filename || ("Document " + (idx + 1));
-      var status = item.uploadStatus || item.verified || item.status || "Uploaded";
-      var rawPath = item.filePath || item.fileUrl || item.url || item.path || "";
-      var src = toWebPath(rawPath);
-      var img = src ? '<div style="margin-top:8px;"><img src="' + src + '" alt="' + docType + '" style="max-width:100%;max-height:420px;border-radius:8px;border:1px solid #d0d7de;display:block;" onerror="this.style.display=\'none\';" /></div>' : '';
-      var link = src ? '<div style="margin-top:6px;"><a href="' + src + '" target="_blank" rel="noopener noreferrer">Open File</a></div>' : '';
-      return '<div style="border-bottom:1px solid #e5e7eb;padding:12px 0;"><div><strong>' + docType + '</strong></div><div style="font-size:12px;color:#57606a;">Status: ' + status + (rawPath ? ' | Path: ' + rawPath : '') + '</div>' + img + link + '</div>';
-    }).join("");
-  }
-
-  function findAppId(btn, idx){
-    if (btn) {
-      var card = btn.closest("div[style*='border:1px solid #d0d7de']") || btn.parentElement;
-      if (card) {
-        var sel = card.querySelector("[id^='st-']");
-        if (sel && sel.id && sel.id.length > 3) return sel.id.slice(3);
-      }
-    }
-    if (window.__vasAppIds && window.__vasAppIds[idx]) return String(window.__vasAppIds[idx]);
-    return "";
-  }
-
-  function handleViewDocs(btn, idx){
-    openModal();
-    var ref = ensureModal();
-    ref.body.innerHTML = '<p style="color:#57606a;margin:0;">Loading documents...</p>';
-    var fallbackDocs = (window.__vasDocs && Array.isArray(window.__vasDocs[idx])) ? window.__vasDocs[idx] : [];
-    var appId = findAppId(btn, idx);
-    if (!appId) {
-      renderDocs(fallbackDocs);
-      return;
-    }
-    fetch("/api/applications/" + encodeURIComponent(appId) + "/documents")
-      .then(function(res){ return res.ok ? res.json() : null; })
-      .then(function(data){
-        var rows = data ? (Array.isArray(data) ? data : (data.documents || data.data || [])) : [];
-        renderDocs(rows.length ? rows : fallbackDocs);
-      })
-      .catch(function(){ renderDocs(fallbackDocs); });
-  }
-
-  try {
-    Object.defineProperty(window, "__openDocs", {
-      configurable: true,
-      enumerable: true,
-      get: function(){ return function(i){ handleViewDocs(null, i); }; },
-      set: function(){}
-    });
-  } catch (_) {
-    window.__openDocs = function(i){ handleViewDocs(null, i); };
-  }
-
-  document.addEventListener("click", function(e){
-    var target = e.target;
-    if (!target) return;
-    var closeBtn = target.id === "close-doc-modal" ? target : (target.closest && target.closest("#close-doc-modal"));
-    if (closeBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      closeModal();
-      return;
-    }
-    var viewBtn = target.closest ? target.closest("button") : null;
-    if (viewBtn) {
-      var oc = viewBtn.getAttribute("onclick") || "";
-      var match = oc.match(/__openDocs\(\s*(\d+)\s*\)/);
-      if (match) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        handleViewDocs(viewBtn, Number(match[1]));
-      }
-    }
-  }, true);
-})();
-</script>
 </head>
 <body>
 <header class="navbar">
@@ -5014,6 +4879,118 @@ setInterval(syncViews, 2500);
   setInterval(applyEnglishIfNeeded, 300);
   document.addEventListener("change", function(){
     setTimeout(applyEnglishIfNeeded, 50);
+  });
+})();
+</script>
+<script id="__vasFixUpdateStatusTransition">
+(function(){
+  if (window.__vasFixUpdateStatusTransitionDone) return;
+  window.__vasFixUpdateStatusTransitionDone = true;
+
+  function findFilterSelect(){
+    var selects = Array.prototype.slice.call(document.querySelectorAll("select"));
+    return selects.find(function(s){
+      var opts = Array.prototype.slice.call(s.options || []);
+      return opts.some(function(o){ return /unapproved|pending/i.test(o.value || o.textContent || ""); }) &&
+             opts.some(function(o){ return /all/i.test(o.value || o.textContent || ""); });
+    }) || null;
+  }
+
+  function getCurrentFilterMode(){
+    var sel = findFilterSelect();
+    if (!sel) return "all";
+    var opt = sel.options && sel.options[sel.selectedIndex];
+    var raw = ((opt && (opt.value || opt.textContent)) || sel.value || "").toLowerCase();
+    if (raw.includes("unapproved") || raw === "pending") return "pending";
+    if (raw.includes("reject")) return "rejected";
+    if (raw.includes("approv")) return "approved";
+    return "all";
+  }
+
+  function getCommittedStatus(card){
+    if (!card) return "";
+    var attr = card.getAttribute("data-committed-status");
+    if (attr) return attr.toLowerCase();
+    var txt = card.textContent || "";
+    var m = txt.match(/Status:\s*(Pending|Under Review|Approved|Rejected)/i);
+    var st = m ? m[1].toLowerCase() : "";
+    if (!st) {
+      var sel = card.querySelector("select[id^='st-']") || card.querySelector("select");
+      if (sel && sel.value) st = String(sel.value).trim().toLowerCase();
+    }
+    if (st) card.setAttribute("data-committed-status", st);
+    return st;
+  }
+
+  function matchesMode(statusLower, mode){
+    if (!statusLower || mode === "all") return true;
+    if (mode === "pending") return statusLower !== "approved" && statusLower !== "rejected";
+    if (mode === "approved") return statusLower === "approved";
+    if (mode === "rejected") return statusLower === "rejected";
+    return true;
+  }
+
+  function applyCurrentFilter(){
+    var mode = getCurrentFilterMode();
+    var cards = Array.prototype.slice.call(document.querySelectorAll("div[style*='border:1px solid #d0d7de']"));
+    cards.forEach(function(card){
+      var st = getCommittedStatus(card);
+      if (matchesMode(st, mode)) {
+        card.style.removeProperty("display");
+      } else {
+        card.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  function updateCardBadge(card, newStatusText){
+    if (!card || !newStatusText) return;
+    var normalized = String(newStatusText).trim();
+    card.setAttribute("data-committed-status", normalized.toLowerCase());
+    var nodes = Array.prototype.slice.call(card.querySelectorAll("span,div"));
+    nodes.forEach(function(el){
+      if (el.children && el.children.length > 0) return;
+      var t = (el.textContent || "").trim();
+      if (/^Status:\s*(Pending|Under Review|Approved|Rejected)$/i.test(t)) {
+        el.textContent = "Status: " + normalized;
+      }
+    });
+  }
+
+  document.addEventListener("click", function(e){
+    var btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!btn) return;
+    var text = (btn.textContent || "").trim();
+    if (!/^Update\s*Status$/i.test(text)) return;
+    var card = btn.closest("div[style*='border:1px solid #d0d7de']");
+    if (!card) return;
+    var sel = card.querySelector("select[id^='st-']") || card.querySelector("select");
+    var chosen = sel ? String(sel.value || "").trim() : "";
+    if (!chosen) return;
+    updateCardBadge(card, chosen);
+    setTimeout(applyCurrentFilter, 80);
+    setTimeout(applyCurrentFilter, 300);
+  }, true);
+
+  document.addEventListener("change", function(e){
+    var target = e.target;
+    if (!target || target.tagName !== "SELECT") return;
+    var filterSel = findFilterSelect();
+    if (target === filterSel) {
+      setTimeout(applyCurrentFilter, 40);
+      setTimeout(applyCurrentFilter, 180);
+    }
+  }, true);
+
+  var obs = new MutationObserver(function(){
+    setTimeout(applyCurrentFilter, 30);
+  });
+  if (document.documentElement) {
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
+  window.addEventListener("load", function(){
+    setTimeout(applyCurrentFilter, 150);
+    setTimeout(applyCurrentFilter, 450);
   });
 })();
 </script>
