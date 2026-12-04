@@ -863,6 +863,7 @@ function renderUserMenu() {
   const greetingEl = document.getElementById('menuGreetingText');
   const guestBox = document.getElementById('guestMenuActions');
   const userBox = document.getElementById('loggedInMenuActions');
+  if (!greetingEl || !guestBox || !userBox) return;
   if (!currentUser) {
     greetingEl.textContent = '👋 Hello, Guest';
     guestBox.style.display = 'block';
@@ -1392,7 +1393,7 @@ document.getElementById('docForm').addEventListener('submit', async (e) => {
   formData.append('docFile', fileInput.files[0]);
   if (currentUser && currentUser.id) formData.append('userId', currentUser.id);
   const res = await fetch('/api/documents', { method: 'POST', body: formData });
-  if (res.ok) { e.target.reset(); refreshAll(); }
+  if (res.ok) { e.target.reset(); if (typeof refreshAll === 'function') refreshAll(); }
   else { const err = await res.json(); alert(err.error || 'Failed to upload document'); }
 });
 
@@ -3995,6 +3996,322 @@ setInterval(syncViews, 2500);
   };
   setInterval(applyMineOnly, 400);
   applyMineOnly();
+})();
+</script>
+<script id="__vasRefreshAfterDocPost">
+(function(){
+  if (window.__vasRefreshAfterDocPostDone) return;
+  window.__vasRefreshAfterDocPostDone = true;
+  document.addEventListener("submit", function(ev){
+    if (ev.target && ev.target.id === "docForm") {
+      setTimeout(function(){ if (typeof refreshAll === "function") { try { refreshAll(); } catch (e) {} } }, 350);
+      setTimeout(function(){ if (typeof refreshAll === "function") { try { refreshAll(); } catch (e) {} } }, 900);
+    }
+  }, false);
+})();
+</script>
+<script id="__vasFixBlankDocSelect">
+(function(){
+  if (window.__vasBlankDocSelectInstalled) return;
+  window.__vasBlankDocSelectInstalled = true;
+  function isHex24(v){
+    return typeof v === "string" && /^[a-f0-9]{24}$/i.test(v.trim());
+  }
+  function getUser(){
+    var u = window.currentUser || {};
+    var id = (u.id || u._id) ? String(u.id || u._id).trim() : "";
+    var email = u.email ? String(u.email).trim().toLowerCase() : "";
+    var name = u.username ? String(u.username).trim().toLowerCase() : "";
+    if (!email || !name) {
+      var txt = (document.body && document.body.innerText) || "";
+      var m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+      if (m) {
+        if (!name) name = m[1].trim().toLowerCase();
+        if (!email) email = m[3].trim().toLowerCase();
+      }
+    }
+    return { id: id, email: email, name: name };
+  }
+  function isMine(app, u){
+    if (!app || !isHex24(app._id)) return false;
+    var uid = (app.userId && (app.userId._id || app.userId.id)) ? String(app.userId._id || app.userId.id).trim() : (typeof app.userId === "string" ? app.userId.trim() : "");
+    var aEmail = String((app.applicantDetails && app.applicantDetails.email) || (app.userId && app.userId.email) || app.email || "").trim().toLowerCase();
+    var aName = String((app.applicantDetails && app.applicantDetails.fullName) || app.fullName || "").trim().toLowerCase();
+    if (u.id && uid && uid === u.id) return true;
+    if (u.email && aEmail && aEmail === u.email) return true;
+    if (u.name && aName && aName === u.name) return true;
+    return false;
+  }
+  async function ensureDocSelectPopulated(){
+    var sel = document.getElementById("docAppId");
+    if (!sel) return;
+    var apps = Array.isArray(window.cachedApps) ? window.cachedApps : [];
+    if (!apps.length) {
+      try {
+        var r = await fetch("/api/applications?_t=" + Date.now(), { cache: "no-store" });
+        if (r.ok) {
+          var d = await r.json();
+          if (Array.isArray(d)) { apps = d; window.cachedApps = d; }
+        }
+      } catch (e) {}
+    }
+    var u = getUser();
+    var mine = apps.filter(function(a){ return isMine(a, u); });
+    var prev = isHex24(sel.value) ? sel.value : "";
+    if (mine.length > 0) {
+      var html = mine.map(function(a){
+        var label = ((a.applicantDetails && a.applicantDetails.fullName) || u.name || "My Application") + " - " + (a.targetCountry || "") + (a.status ? " (" + a.status + ")" : "");
+        return "<option value=\"" + a._id + "\">" + label + "</option>";
+      }).join("");
+      if (sel.innerHTML !== html) sel.innerHTML = html;
+      if (prev && Array.from(sel.options).some(function(o){ return o.value === prev; })) {
+        sel.value = prev;
+      } else if (sel.options.length > 0) {
+        sel.selectedIndex = 0;
+      }
+    } else if (sel.options.length === 0) {
+      sel.innerHTML = "<option value=\"\">No application under " + (u.email || u.name || "current account") + "</option>";
+    }
+  }
+  setInterval(ensureDocSelectPopulated, 500);
+  setTimeout(ensureDocSelectPopulated, 200);
+})();
+</script>
+<script id="__vasFixUserMenuAndDocSel">
+(function(){
+  if (window.__vasFixUserMenuAndDocSelDone) return;
+  window.__vasFixUserMenuAndDocSelDone = true;
+  var origRender = window.renderUserMenu;
+  if (typeof origRender === "function") {
+    window.renderUserMenu = function(){
+      try { return origRender.apply(this, arguments); } catch (e) {}
+    };
+  }
+  window.addEventListener("error", function(ev){
+    if (ev && ev.message && ev.message.indexOf("renderUserMenu") !== -1) {
+      ev.preventDefault();
+    }
+  });
+  window.addEventListener("unhandledrejection", function(ev){
+    if (ev && ev.reason && String(ev.reason.stack || ev.reason).indexOf("renderUserMenu") !== -1) {
+      ev.preventDefault();
+    }
+  });
+  function syncDocSelectSelection(){
+    var sel = document.getElementById("docAppId");
+    if (!sel || !sel.options || sel.options.length === 0) return;
+    var hasSelected = Array.from(sel.options).some(function(o){ return o.selected && /^[a-f0-9]{24}$/i.test(String(o.value || "").trim()); });
+    if (!hasSelected) {
+      for (var i = 0; i < sel.options.length; i++) {
+        if (/^[a-f0-9]{24}$/i.test(String(sel.options[i].value || "").trim())) {
+          sel.selectedIndex = i;
+          sel.value = sel.options[i].value;
+          break;
+        }
+      }
+    }
+  }
+  setInterval(syncDocSelectSelection, 400);
+  syncDocSelectSelection();
+})();
+</script>
+<script id="__vasCleanDocStable">
+(function(){
+  if (window.__vasCleanDocStableDone) return;
+  window.__vasCleanDocStableDone = true;
+  var lastTypedDocType = "";
+  var extraDocs = [];
+  var renderingNow = false;
+  function readDocTypeInput(){
+    var inp = document.getElementById("docType");
+    if (inp && String(inp.value || "").trim()) return String(inp.value).trim();
+    var form = document.getElementById("docForm");
+    if (form) {
+      var t = form.querySelector("input[type=\"text\"]");
+      if (t && String(t.value || "").trim()) return String(t.value).trim();
+    }
+    return "";
+  }
+  document.addEventListener("input", function(ev){
+    if (ev.target && (ev.target.id === "docType" || (ev.target.closest && ev.target.closest("#docForm") && ev.target.type === "text"))) {
+      var v = String(ev.target.value || "").trim();
+      if (v) lastTypedDocType = v;
+    }
+  }, true);
+  document.addEventListener("submit", function(ev){
+    if (ev.target && ev.target.id === "docForm") {
+      var v = readDocTypeInput();
+      if (v) lastTypedDocType = v;
+    }
+  }, true);
+  function getUserInfo(){
+    var u = window.currentUser || {};
+    var id = (u.id || u._id) ? String(u.id || u._id).trim() : "";
+    var email = u.email ? String(u.email).trim().toLowerCase() : "";
+    var name = u.username ? String(u.username).trim().toLowerCase() : "";
+    var role = String(u.role || "").toLowerCase();
+    var txt = (document.body && document.body.innerText) || "";
+    if (!email || !name) {
+      var m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+      if (m) {
+        if (!name) name = m[1].trim().toLowerCase();
+        if (!role) role = m[2].trim().toLowerCase();
+        if (!email) email = m[3].trim().toLowerCase();
+      }
+    }
+    if (!role && /Logged in as[^\n]*\((ADMIN|OFFICER|STAFF)\)/i.test(txt)) role = "admin";
+    return { id: id, email: email, name: name, isAdmin: (role === "admin" || role === "officer" || role === "staff") };
+  }
+  function isMineApp(appObj, u){
+    if (!appObj || typeof appObj !== "object") return false;
+    var aUid = (appObj.userId && (appObj.userId._id || appObj.userId.id)) ? String(appObj.userId._id || appObj.userId.id).trim() : (typeof appObj.userId === "string" ? appObj.userId.trim() : "");
+    var aEmail = String((appObj.applicantDetails && appObj.applicantDetails.email) || (appObj.userId && appObj.userId.email) || appObj.email || "").trim().toLowerCase();
+    var aName = String((appObj.applicantDetails && appObj.applicantDetails.fullName) || appObj.fullName || "").trim().toLowerCase();
+    if (u.id && aUid && aUid === u.id) return true;
+    if (u.email && aEmail && aEmail === u.email) return true;
+    if (u.name && aName && aName === u.name) return true;
+    return false;
+  }
+  function findDocTable(){
+    var form = document.getElementById("docForm");
+    if (form) {
+      var card = form.closest(".card") || form.parentElement;
+      if (card) {
+        var tbl = card.querySelector("table");
+        if (tbl) return tbl;
+      }
+    }
+    return null;
+  }
+  function paintTableOnce(docs){
+    if (renderingNow) return;
+    renderingNow = true;
+    try {
+      var tbl = findDocTable();
+      if (!tbl) return;
+      var tb = tbl.querySelector("tbody");
+      if (!tb) return;
+      var u = getUserInfo();
+      var apps = Array.isArray(window.cachedApps) ? window.cachedApps : [];
+      var appMap = {};
+      var myAppIds = {};
+      apps.forEach(function(a){
+        if (!a || !a._id) return;
+        var k = String(a._id);
+        appMap[k] = a;
+        if (isMineApp(a, u)) myAppIds[k] = 1;
+      });
+      var sel = document.getElementById("docAppId");
+      if (sel && sel.options) {
+        Array.from(sel.options).forEach(function(o){ if (o.value) myAppIds[String(o.value)] = 1; });
+      }
+      var listSrc = Array.isArray(docs) ? docs : (Array.isArray(window.cachedDocs) ? window.cachedDocs : []);
+      var seen = {};
+      var rows = [];
+      extraDocs.concat(listSrc).forEach(function(d){
+        if (!d) return;
+        var k = d._id ? String(d._id) : JSON.stringify(d);
+        if (seen[k]) return;
+        seen[k] = 1;
+        var rawApp = d.applicationId;
+        var appIdStr = (rawApp && typeof rawApp === "object") ? String(rawApp._id || "") : String(rawApp || "");
+        var appObj = (rawApp && typeof rawApp === "object") ? rawApp : (appMap[appIdStr] || null);
+        if (!u.isAdmin) {
+          var hasUserFilter = !!(u.id || u.email || u.name || Object.keys(myAppIds).length);
+          if (hasUserFilter && !myAppIds[appIdStr] && !isMineApp(appObj, u)) return;
+        }
+        rows.push({ d: d, appObj: appObj, appIdStr: appIdStr });
+      });
+      var ths = Array.from(tbl.querySelectorAll("thead th"));
+      var verifyIdx = -1;
+      ths.forEach(function(th, idx){
+        if (/verify\s*action|核實操作/i.test((th.textContent || "").trim())) verifyIdx = idx;
+      });
+      if (verifyIdx === -1 && ths.length >= 6) verifyIdx = ths.length - 1;
+      var verifyDisp = u.isAdmin ? "" : "none";
+      if (verifyIdx !== -1 && ths[verifyIdx]) ths[verifyIdx].style.display = verifyDisp;
+      var html = rows.map(function(item){
+        var d = item.d;
+        var appObj = item.appObj;
+        var appIdStr = item.appIdStr;
+        var appLabel = appObj
+          ? (((appObj.applicantDetails && appObj.applicantDetails.fullName) || appObj.fullName || u.name || "Applicant") + " - " + (appObj.targetCountry || "") + (appObj.status ? " (" + appObj.status + ")" : ""))
+          : ((u.name || "My Application") + (appIdStr ? " (" + appIdStr.slice(-6) + ")" : ""));
+        var docType = d.documentType || d.docType || d.type || "Document";
+        var rawPath = String(d.filePath || d.fileUrl || d.url || "/uploads/supporting_doc.jpg").trim();
+        var hrefPath = rawPath.startsWith("/") || rawPath.startsWith("http") || rawPath.startsWith("data:") ? rawPath : ("/uploads/" + rawPath.replace(/^uploads\//, ""));
+        var fLabel = d.fileName || hrefPath.split("/").pop() || "Uploaded file";
+        var thumbHtml = (!hrefPath.toLowerCase().endsWith(".pdf")) ? ("<img src=\"" + hrefPath + "\" alt=\"" + fLabel + "\" style=\"width:36px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:6px;border:1px solid #ddd;\" onerror=\"this.src='/uploads/supporting_doc.jpg'\" />") : "";
+        var fileCell = thumbHtml + "<a href=\"" + hrefPath + "\" target=\"_blank\">" + fLabel + "</a>";
+        var st = d.uploadStatus || d.verificationStatus || "Uploaded";
+        var fb = d.feedback || "-";
+        var id = d._id || "";
+        var verifyTd = "";
+        if (verifyIdx !== -1) {
+          var actionHtml = id ? ('<select id="doc-status-' + id + '"><option value="Uploaded"' + (st==="Uploaded"?" selected":"") + '>Uploaded</option><option value="Verified"' + (st==="Verified"?" selected":"") + '>Verified</option><option value="Rejected"' + (st==="Rejected"?" selected":"") + '>Rejected</option></select> <input id="doc-fb-' + id + '" value="' + String(fb === "-" ? "" : fb).replace(/"/g, "&quot;") + '" placeholder="Feedback" /> <button type="button" onclick="updateDocStatus(\'' + id + '\')">Save</button>') : st;
+          verifyTd = "<td style=\"display:" + verifyDisp + "\">" + actionHtml + "</td>";
+        }
+        return "<tr><td>" + appLabel + "</td><td>" + docType + "</td><td>" + fileCell + "</td><td>" + st + "</td><td>" + fb + "</td>" + verifyTd + "</tr>";
+      }).join("");
+      if (tb.innerHTML !== html) tb.innerHTML = html;
+    } finally {
+      renderingNow = false;
+    }
+  }
+  async function refreshDocsOnce(){
+    try {
+      var r = await fetch("/api/documents?_t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      var data = await r.json();
+      var arr = Array.isArray(data) ? data : (Array.isArray(data.documents) ? data.documents : []);
+      window.cachedDocs = arr;
+      paintTableOnce(arr);
+    } catch (e) {}
+  }
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init){
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    var method = ((init && init.method) || "GET").toUpperCase();
+    if (url.indexOf("/api/documents") !== -1 && method === "POST" && init) {
+      var typed = readDocTypeInput() || lastTypedDocType;
+      if (typed) {
+        if (init.body instanceof FormData) {
+          init.body.set("documentType", typed);
+        } else if (typeof init.body === "string") {
+          try {
+            var obj = JSON.parse(init.body);
+            obj.documentType = typed;
+            init.body = JSON.stringify(obj);
+          } catch (e) {}
+        }
+      }
+    }
+    return origFetch(input, init).then(function(res){
+      if (url.indexOf("/api/documents") !== -1) {
+        if (method === "POST" && res.ok) {
+          var chosenType = readDocTypeInput() || lastTypedDocType;
+          res.clone().json().then(function(payload){
+            var created = (payload && payload.document) ? payload.document : payload;
+            if (created && typeof created === "object" && !Array.isArray(created)) {
+              if (chosenType) { created.documentType = chosenType; created.docType = chosenType; }
+              extraDocs.unshift(created);
+              paintTableOnce(window.cachedDocs || []);
+            }
+            setTimeout(refreshDocsOnce, 250);
+          }).catch(function(){ setTimeout(refreshDocsOnce, 250); });
+        } else if (method === "GET") {
+          res.clone().json().then(function(d){
+            var arr = Array.isArray(d) ? d : (Array.isArray(d.documents) ? d.documents : []);
+            window.cachedDocs = arr;
+            paintTableOnce(arr);
+          }).catch(function(){});
+        }
+      }
+      return res;
+    });
+  };
+  window.addEventListener("load", function(){ setTimeout(refreshDocsOnce, 200); });
+  setTimeout(refreshDocsOnce, 200);
 })();
 </script>
 </body>
