@@ -13,6 +13,17 @@ const authRoutes = require('./routes/auth');
 const apiRoutes = require('./routes/api');
 
 const app = express();
+// __vasStrongPasswordCheck
+app.use((req, res, next) => {
+  if (req.method === 'POST' && /register|signup/i.test(req.originalUrl || req.url || '') && req.body && typeof req.body.password === 'string') {
+    const strongPwRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongPwRegex.test(req.body.password)) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters and include uppercase, lowercase, number, and symbol.', message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and symbol.' });
+    }
+  }
+  next();
+});
+
 const PORT = process.env.PORT || 8099;
 
 app.use(express.json({ limit: "20mb" }));

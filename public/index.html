@@ -5141,5 +5141,69 @@ setInterval(syncViews, 2500);
   }, true);
 })();
 </script>
+<script id="__vasRegisterPasswordRule">
+(function(){
+  if (window.__vasRegisterPasswordRuleDone) return;
+  window.__vasRegisterPasswordRuleDone = true;
+
+  var pwRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+  var errMsg = "Password must be at least 8 characters and include uppercase, lowercase, number, and symbol.";
+
+  function isRegisterPasswordInput(el){
+    if (!el || el.tagName !== "INPUT" || el.type !== "password") return false;
+    var idAndName = ((el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "")).toLowerCase();
+    if (/login|signin|current/.test(idAndName)) return false;
+    var form = el.closest("form");
+    var container = form || el.closest("div[id*='register' i], div[class*='register' i], section[id*='register' i]") || el.parentElement;
+    var ctxText = ((form && (form.id || form.action || "")) + " " + (container ? container.textContent : "")).toLowerCase();
+    return /register|sign\s*up|create\s*account|註冊/.test(ctxText) || /reg|signup|register/.test(idAndName);
+  }
+
+  function validateInput(el){
+    if (!isRegisterPasswordInput(el)) return true;
+    var val = el.value || "";
+    var ok = pwRegex.test(val);
+    if (typeof el.setCustomValidity === "function") {
+      el.setCustomValidity(ok ? "" : errMsg);
+    }
+    return ok;
+  }
+
+  document.addEventListener("input", function(e){
+    if (isRegisterPasswordInput(e.target)) validateInput(e.target);
+  }, true);
+
+  document.addEventListener("submit", function(e){
+    var form = e.target;
+    if (!form || !form.querySelectorAll) return;
+    var pws = Array.prototype.slice.call(form.querySelectorAll("input[type='password']"));
+    var regPw = pws.find(isRegisterPasswordInput);
+    if (regPw && !validateInput(regPw)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (typeof regPw.reportValidity === "function") regPw.reportValidity();
+      alert(errMsg);
+    }
+  }, true);
+
+  document.addEventListener("click", function(e){
+    var btn = e.target && e.target.closest ? e.target.closest("button, input[type='submit']") : null;
+    if (!btn) return;
+    var label = ((btn.textContent || btn.value || "") + " " + (btn.id || "")).toLowerCase();
+    if (!/register|sign\s*up|create\s*account|註冊/.test(label)) return;
+    var scope = btn.closest("form") || btn.closest("div[id*='register' i], div[class*='register' i]") || document;
+    var pws = Array.prototype.slice.call(scope.querySelectorAll("input[type='password']"));
+    var regPw = pws.find(isRegisterPasswordInput) || pws[0];
+    if (regPw && !validateInput(regPw)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (typeof regPw.reportValidity === "function") regPw.reportValidity();
+      alert(errMsg);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
