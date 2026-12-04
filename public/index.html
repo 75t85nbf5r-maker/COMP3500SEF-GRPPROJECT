@@ -4620,5 +4620,270 @@ setInterval(syncViews, 2500);
   window.addEventListener("DOMContentLoaded", toggleAuditBox);
 })();
 </script>
+<script id="__vasRestoreStayCalc">
+(function(){
+  if (window.__vasRestoreStayCalcDone) return;
+  window.__vasRestoreStayCalcDone = true;
+
+  function isZhMode(){
+    const langSel = document.getElementById("langSelect");
+    if (langSel && /zh/i.test(langSel.value || "")) return true;
+    const txt = (document.body && document.body.innerText) || "";
+    return /逗留期限計算器/.test(txt);
+  }
+
+  function norm(s){
+    return String(s || "").replace(/s+/g, " ").replace(/／/g, "/").trim();
+  }
+
+  function dedupStayTitleInCard(card){
+    if (!card) return;
+    const hs = Array.from(card.querySelectorAll("h1, h2, h3, h4, h5, h6")).filter(el => {
+      const t = norm(el.textContent);
+      return t === "逗留期限計算器 (英國 / 新加坡 / 台灣)" || t === "Duration of Stay Calculator (UK / SG / TW)";
+    });
+    hs.slice(1).forEach(el => el.remove());
+
+    const stayRes = document.getElementById("stayResult");
+    Array.from(card.querySelectorAll("p, div, span, small")).forEach(el => {
+      if (!el || el === stayRes || (stayRes && stayRes.contains(el))) return;
+      if (el.querySelector && (el.querySelector("#calcCountry") || el.querySelector("#stayResult") || el.querySelector("#vasCalcStayBtn"))) return;
+      const t = norm(el.textContent);
+      if (t === "請選擇國家 / 地區、開始日期及期限以計算可逗留時間。" || t === "Select country, start date, and duration to calculate permitted stay.") {
+        el.remove();
+      }
+    });
+  }
+
+  function ensureStayCalcControls(){
+    const countrySel = document.getElementById("calcCountry");
+    if (!countrySel) return;
+    const box = countrySel.closest("div, section, article") || countrySel.parentElement;
+    if (!box) return;
+    const outerCard = (box.parentElement && box.parentElement !== document.body) ? box.parentElement : box;
+
+    const zh = isZhMode();
+    let startEl = document.getElementById("courseStartDate");
+    let monthsEl = document.getElementById("courseMonths");
+    let preEl = document.getElementById("ukPreSessional");
+
+    if (!startEl || !monthsEl || !preEl) {
+      const curCountry = countrySel.value || "UK";
+      const curStart = startEl ? startEl.value : "";
+      const curMonths = monthsEl ? monthsEl.value : "12";
+      const curPre = preEl ? preEl.checked : false;
+
+      // 唔喺內層 box 再加重複 <h3> 標題，只放輸入控制項同 #stayResult
+      box.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;">
+            <span>${zh ? "國家 / 地區：" : "Country:"}</span>
+            <select id="calcCountry" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;">
+              <option value="UK"${curCountry==="UK"?" selected":""}>UK</option>
+              <option value="SG"${curCountry==="SG"?" selected":""}>SG</option>
+              <option value="TW"${curCountry==="TW"?" selected":""}>TW</option>
+            </select>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;">
+            <span>${zh ? "課程開始日期：" : "Course Start Date:"}</span>
+            <input type="date" id="courseStartDate" value="${curStart}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+          </label>
+          <label id="courseMonthsWrap" style="display:${curCountry==="TW"?"none":"inline-flex"};align-items:center;gap:6px;font-weight:600;">
+            <span>${zh ? "課程月數：" : "Course Months:"}</span>
+            <input type="number" id="courseMonths" min="1" max="60" value="${curMonths}" style="width:76px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+          </label>
+          <label id="ukPreSessionalWrap" style="display:${curCountry==="UK"?"inline-flex":"none"};align-items:center;gap:6px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" id="ukPreSessional"${curPre?" checked":""} style="width:16px;height:16px;cursor:pointer;" />
+            <span>${zh ? "學前語言課程（少於 6 個月）" : "Pre-sessional (< 6 months)"}</span>
+          </label>
+          <button type="button" id="vasCalcStayBtn" class="btn-primary" style="padding:7px 14px;border-radius:6px;cursor:pointer;">${zh ? "計算" : "Calculate"}</button>
+        </div>
+        <div id="stayResult" style="font-size:14px;color:#0f766e;font-weight:600;line-height:1.6;">
+          ${zh ? "請選擇國家 / 地區、開始日期及期限以計算可逗留時間。" : "Select country, start date, and duration to calculate permitted stay."}
+        </div>
+      `;
+
+      const newCountrySel = document.getElementById("calcCountry");
+      if (newCountrySel) newCountrySel.addEventListener("change", syncVisibility);
+      const calcBtn = document.getElementById("vasCalcStayBtn");
+      if (calcBtn) calcBtn.addEventListener("click", runStayCalculation);
+    }
+
+    dedupStayTitleInCard(outerCard);
+    syncVisibility();
+  }
+
+  function syncVisibility(){
+    const c = (document.getElementById("calcCountry") || {}).value || "UK";
+    const mWrap = document.getElementById("courseMonthsWrap");
+    const pWrap = document.getElementById("ukPreSessionalWrap");
+    if (mWrap) mWrap.style.display = c === "TW" ? "none" : "inline-flex";
+    if (pWrap) pWrap.style.display = c === "UK" ? "inline-flex" : "none";
+  }
+
+  function addMonths(dateObj, months){
+    const d = new Date(dateObj.getTime());
+    d.setMonth(d.getMonth() + months);
+    return d;
+  }
+
+  function addDays(dateObj, days){
+    const d = new Date(dateObj.getTime());
+    d.setDate(d.getDate() + days);
+    return d;
+  }
+
+  function fmtDate(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function runStayCalculation(){
+    const zh = isZhMode();
+    const country = (document.getElementById("calcCountry") || {}).value || "UK";
+    const startVal = (document.getElementById("courseStartDate") || {}).value || "";
+    const months = Math.max(1, parseInt((document.getElementById("courseMonths") || {}).value, 10) || 12);
+    const isPreSessional = Boolean((document.getElementById("ukPreSessional") || {}).checked);
+    const out = document.getElementById("stayResult");
+    if (!out) return;
+
+    if (!startVal) {
+      out.style.color = "#dc2626";
+      out.textContent = zh ? "請先用日曆選擇課程開始日期。" : "Please select a course start date first.";
+      return;
+    }
+
+    const parts = startVal.split("-").map(Number);
+    const startDate = new Date(parts[0], parts[1] - 1, parts[2]);
+    let entryFrom = startDate;
+    let courseEnd = addMonths(startDate, months);
+    let stayUntil = courseEnd;
+    let ruleNote = "";
+
+    if (country === "UK") {
+      if (isPreSessional && months < 6) {
+        entryFrom = addDays(startDate, -7);
+        stayUntil = addDays(courseEnd, 7);
+        ruleNote = zh
+          ? "英國（少於 6 個月學前語言課程）：可於開課前 7 日入境，並於課程結束後多逗留 7 日。"
+          : "UK (Pre-sessional < 6 months): Entry allowed 7 days before start, plus 7 days after course end.";
+      } else if (months >= 12) {
+        entryFrom = addMonths(startDate, -1);
+        stayUntil = addMonths(courseEnd, 4);
+        ruleNote = zh
+          ? "英國（12 個月或以上課程）：可於開課前 1 個月入境，並於課程結束後多逗留 4 個月。"
+          : "UK (12+ months course): Entry allowed 1 month before start, plus 4 months after course end.";
+      } else {
+        entryFrom = addMonths(startDate, -1);
+        stayUntil = addMonths(courseEnd, 2);
+        ruleNote = zh
+          ? "英國（6 至 11 個月課程）：可於開課前 1 個月入境，並於課程結束後多逗留 2 個月。"
+          : "UK (6–11 months course): Entry allowed 1 month before start, plus 2 months after course end.";
+      }
+    } else if (country === "SG") {
+      entryFrom = addDays(startDate, -14);
+      stayUntil = addDays(courseEnd, 30);
+      ruleNote = zh
+        ? "新加坡（Student's Pass）：一般可於開課前約 14 日入境，並涵蓋整個課程及約 30 日離境寬限。"
+        : "Singapore (Student's Pass): Entry typically ~14 days prior to start, covering full course plus ~30 days wrap-up.";
+    } else {
+      courseEnd = addDays(startDate, 180);
+      stayUntil = courseEnd;
+      ruleNote = zh
+        ? "台灣（居留簽證入境）：入境後須於 30 日內申請外僑居留證（ARC），初始停留／辦理效期為 180 日。"
+        : "Taiwan (Resident Visa Entry): Apply for ARC within 30 days of arrival; initial entry validity is 180 days.";
+    }
+
+    const totalDays = Math.max(1, Math.round((stayUntil.getTime() - entryFrom.getTime()) / 86400000));
+    out.style.color = "#0f766e";
+    out.innerHTML = zh
+      ? `✅ 可入境日期：<strong>${fmtDate(entryFrom)}</strong> ｜ 課程結束：<strong>${fmtDate(courseEnd)}</strong> ｜ 最遲離境：<strong>${fmtDate(stayUntil)}</strong>（共約 <strong>${totalDays}</strong> 日）<br><span style="font-weight:400;color:#334155;">${ruleNote}</span>`
+      : `✅ Earliest Entry: <strong>${fmtDate(entryFrom)}</strong> | Course End: <strong>${fmtDate(courseEnd)}</strong> | Stay Until: <strong>${fmtDate(stayUntil)}</strong> (~<strong>${totalDays}</strong> days)<br><span style="font-weight:400;color:#334155;">${ruleNote}</span>`;
+  }
+
+  window.calculateStay = runStayCalculation;
+  ensureStayCalcControls();
+  setInterval(ensureStayCalcControls, 800);
+})();
+</script>
+<script id="__vasWipeTwoDupLines">
+(function(){
+  if (window.__vasWipeTwoDupLinesDone) return;
+  window.__vasWipeTwoDupLinesDone = true;
+
+  function norm(s){
+    return String(s || "").replace(/s+/g, " ").replace(/／/g, "/").trim();
+  }
+
+  function cleanDupTextNodes(container){
+    if (!container) return;
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+    const toRemove = [];
+    let n;
+    let seenTitle = false;
+    while ((n = walker.nextNode())) {
+      const t = norm(n.nodeValue);
+      if (!t) continue;
+      if (t === "逗留期限計算器 (英國 / 新加坡 / 台灣)" || t === "Duration of Stay Calculator (UK / SG / TW)") {
+        if (!seenTitle) {
+          seenTitle = true;
+        } else {
+          toRemove.push(n);
+        }
+      } else if (
+        t === "請選擇國家 / 地區、開始日期及期限以計算可逗留時間。" ||
+        t === "請選擇國家 / 地區、開始日期及期限以計算可逗留時間" ||
+        t === "Select country, start date, and duration to calculate permitted stay."
+      ) {
+        const stayRes = document.getElementById("stayResult");
+        const hasResult = stayRes && /可入境日期|Earliest Entry/i.test(stayRes.innerHTML || "");
+        const parent = n.parentElement;
+        if (hasResult || (stayRes && !stayRes.contains(n)) || (parent && parent.previousElementSibling)) {
+          toRemove.push(n);
+        }
+      }
+    }
+    toRemove.forEach(node => {
+      const p = node.parentElement;
+      node.nodeValue = "";
+      if (p && p.children.length === 0 && norm(p.textContent) === "" && p.id !== "stayResult") {
+        p.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  function runWipe(){
+    const sel = document.getElementById("calcCountry");
+    if (!sel) return;
+    let scope = sel;
+    for (let i = 0; i < 6 && scope && scope.parentElement && scope.parentElement !== document.body; i++) {
+      scope = scope.parentElement;
+      const txt = scope.innerText || "";
+      if (txt.includes("自動電郵通知寄件匣") || txt.includes("Automated Email Notification Outbox")) {
+        scope = scope.parentElement || scope;
+        break;
+      }
+    }
+    cleanDupTextNodes(scope);
+
+    const headings = Array.from(scope.querySelectorAll("h1,h2,h3,h4,h5,h6")).filter(el => {
+      const t = norm(el.textContent);
+      return t === "逗留期限計算器 (英國 / 新加坡 / 台灣)" || t === "Duration of Stay Calculator (UK / SG / TW)";
+    });
+    headings.slice(1).forEach(el => {
+      el.style.setProperty("display", "none", "important");
+      el.remove();
+    });
+  }
+
+  runWipe();
+  setInterval(runWipe, 250);
+  if (window.MutationObserver) {
+    new MutationObserver(runWipe).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  }
+})();
+</script>
 </body>
 </html>
