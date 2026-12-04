@@ -4579,5 +4579,46 @@ setInterval(syncViews, 2500);
   setTimeout(function(){ renderAllDocs(getList()); }, 250);
 })();
 </script>
+<script id="__vasHideAuditLogsUser">
+(function(){
+  if (window.__vasHideAuditLogsUserDone) return;
+  window.__vasHideAuditLogsUserDone = true;
+  function isStaffSession(){
+    var u = window.currentUser || (typeof currentUser !== "undefined" ? currentUser : null) || {};
+    var role = String(u.role || "").trim().toLowerCase();
+    if (role === "admin" || role === "officer" || role === "staff") return true;
+    var txt = (document.body && document.body.innerText) || "";
+    return /Logged in as[^\n]*\((ADMIN|OFFICER|STAFF)\)|Signed in as[^\n]*@(vas\.gov\.hk)|Immigration Officer \/ Admin Review Dashboard/i.test(txt);
+  }
+  function toggleAuditBox(){
+    var staff = isStaffSession();
+    var logsBox = document.getElementById("logsBox");
+    var headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6,div,p,span,section,article")).filter(function(el){
+      var t = (el.textContent || "").trim();
+      return el.children.length <= 4 && (/保安及審計系統記錄|Security\s*&\s*Audit\s*System\s*Logs/i.test(t));
+    });
+    var targets = new Set();
+    headings.forEach(function(hd){
+      var box = hd;
+      for (var i = 0; i < 4 && box && box.parentElement && box.parentElement !== document.body; i++) {
+        if (box.querySelector && (box.querySelector("#logsBox") || box.querySelector("pre, code"))) break;
+        box = box.parentElement;
+      }
+      if (box && box !== document.body && !/Visa\s*\/\s*Immigration\s*Application\s*Form|Supporting\s*Documents/i.test((box.innerText || "").slice(0, 120))) {
+        targets.add(box);
+      }
+    });
+    if (logsBox && logsBox.parentElement && logsBox.parentElement !== document.body) {
+      targets.add(logsBox.parentElement);
+    }
+    targets.forEach(function(el){
+      el.style.display = staff ? "" : "none";
+    });
+  }
+  toggleAuditBox();
+  setInterval(toggleAuditBox, 600);
+  window.addEventListener("DOMContentLoaded", toggleAuditBox);
+})();
+</script>
 </body>
 </html>
