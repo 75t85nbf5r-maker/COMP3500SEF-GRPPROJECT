@@ -1049,7 +1049,9 @@ function logoutUser() {
 }
 
 function renderCountryFields() {
-  const country = document.getElementById('targetCountry').value;
+  const selEl = document.getElementById('targetCountry');
+  const rawCountry = ((selEl && selEl.value) || '') + ' ' + ((selEl && selEl.selectedIndex >= 0 && selEl.options[selEl.selectedIndex] && selEl.options[selEl.selectedIndex].text) || '');
+  const country = /\bSG\b|Singapore|新加坡/i.test(rawCountry) ? 'SG' : (/\bTW\b|Taiwan|台灣|台湾/i.test(rawCountry) ? 'TW' : 'UK');
   const box = document.getElementById('countrySpecificBox');
   if (country === 'UK') {
     box.innerHTML = `
@@ -1091,7 +1093,9 @@ function renderCountryFields() {
 }
 
 function collectCountrySpecificData() {
-  const country = document.getElementById('targetCountry').value;
+  const selEl = document.getElementById('targetCountry');
+  const rawCountry = ((selEl && selEl.value) || '') + ' ' + ((selEl && selEl.selectedIndex >= 0 && selEl.options[selEl.selectedIndex] && selEl.options[selEl.selectedIndex].text) || '');
+  const country = /\bSG\b|Singapore|新加坡/i.test(rawCountry) ? 'SG' : (/\bTW\b|Taiwan|台灣|台湾/i.test(rawCountry) ? 'TW' : 'UK');
   if (country === 'UK') {
     return {
       casNumber14Digits: document.getElementById('ukCas')?.value || '',
@@ -3407,6 +3411,103 @@ setInterval(syncViews, 2500);
   }
   syncAdminClass();
   new MutationObserver(syncAdminClass).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<script id="__vasRestoreCountryFields">
+(function(){
+  function runRender(){
+    const sel = document.getElementById("targetCountry");
+    const box = document.getElementById("countrySpecificBox");
+    if (!sel || !box) return;
+    if (typeof window.renderCountryFields === "function") {
+      window.renderCountryFields();
+    }
+    box.style.setProperty("display", "block", "important");
+    box.style.setProperty("visibility", "visible", "important");
+  }
+
+  document.addEventListener("change", function(e){
+    if (e.target && (e.target.id === "targetCountry" || e.target.id === "langSelect")) {
+      setTimeout(runRender, 30);
+      setTimeout(runRender, 180);
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function(){ setTimeout(runRender, 100); });
+  } else {
+    setTimeout(runRender, 100);
+  }
+})();
+</script>
+<script id="__vasCleanCountryBoxFix">
+(function(){
+  function getCode(sel){
+    if (!sel) return "UK";
+    var idx = sel.selectedIndex;
+    var optText = (sel.options && idx >= 0 && sel.options[idx]) ? (sel.options[idx].text || "") : "";
+    var txt = ((sel.value || "") + " " + optText).trim();
+    if (/\bSG\b|Singapore|新加坡/i.test(txt)) return "SG";
+    if (/\bTW\b|Taiwan|台灣|台湾/i.test(txt)) return "TW";
+    return "UK";
+  }
+  function htmlFor(code){
+    if (code === "SG") {
+      return "<strong>Singapore Student's Pass Specific Requirements:</strong>" +
+        "<div class=\"grid-3\" style=\"margin-top:8px;\">" +
+          "<div class=\"form-group\"><label>ICA / IHL Admission Reference</label><input type=\"text\" id=\"sgIhlRef\" placeholder=\"e.g. SG-IHL-202609\" /></div>" +
+          "<div class=\"form-group\"><label>Course Duration (Months)</label><input type=\"number\" id=\"sgDuration\" placeholder=\"e.g. 8 or 10\" /></div>" +
+          "<div class=\"form-group\"><label>Financial Support &amp; Photo (Within 3m)</label><input type=\"text\" id=\"sgSupport\" placeholder=\"e.g. Self / Family Funded\" /></div>" +
+        "</div>";
+    }
+    if (code === "TW") {
+      return "<strong>Taiwan Residence &amp; Entry/Exit Permit Specific Requirements:</strong>" +
+        "<div class=\"grid-3\" style=\"margin-top:8px;\">" +
+          "<div class=\"form-group\"><label>HK Permanent ID Number</label><input type=\"text\" id=\"twHkid\" placeholder=\"e.g. Y123456(7)\" /></div>" +
+          "<div class=\"form-group\"><label>Home Return Permit (if applicable)</label><input type=\"text\" id=\"twHomePermit\" placeholder=\"e.g. H12345678 or N/A\" /></div>" +
+          "<div class=\"form-group\"><label>Health Check &amp; No Criminal Record</label>" +
+            "<select id=\"twCerts\">" +
+              "<option value=\"Both Attached\">Health Check + No Criminal Record Attached</option>" +
+              "<option value=\"Under 20 (Health Check Only)\">Under 20 (Health Check Only)</option>" +
+              "<option value=\"Pending\">Pending</option>" +
+            "</select>" +
+          "</div>" +
+        "</div>";
+    }
+    return "<strong>UK Student Visa Specific Requirements:</strong>" +
+      "<div class=\"grid-3\" style=\"margin-top:8px;\">" +
+        "<div class=\"form-group\"><label>14-Digit CAS Number</label><input type=\"text\" id=\"ukCas\" placeholder=\"e.g. 12345678901234\" /></div>" +
+        "<div class=\"form-group\"><label>28-Day Bank Deposit Rule Met?</label>" +
+          "<select id=\"ukFunds\">" +
+            "<option value=\"Yes\">Yes (Held >= 28 days)</option>" +
+            "<option value=\"Parent Sponsored\">Yes (Parent Sponsored + Birth Cert)</option>" +
+            "<option value=\"Pending\">Pending</option>" +
+          "</select>" +
+        "</div>" +
+        "<div class=\"form-group\"><label>TB Test / ATAS / Language Cert Ref</label><input type=\"text\" id=\"ukExtraRef\" placeholder=\"e.g. IELTS / UKVI-TB Ref\" /></div>" +
+      "</div>";
+  }
+  window.renderCountryFields = function(){
+    var sel = document.getElementById("targetCountry");
+    var box = document.getElementById("countrySpecificBox");
+    if (!sel || !box) return;
+    var code = getCode(sel);
+    if (box.dataset.vasCode !== code) {
+      box.innerHTML = htmlFor(code);
+      box.dataset.vasCode = code;
+    }
+    box.style.setProperty("display", "block", "important");
+  };
+  document.addEventListener("change", function(e){
+    if (e.target && e.target.id === "targetCountry") {
+      var box = document.getElementById("countrySpecificBox");
+      if (box) delete box.dataset.vasCode;
+      window.renderCountryFields();
+      setTimeout(window.renderCountryFields, 100);
+    }
+  }, true);
+  setInterval(window.renderCountryFields, 800);
+  window.renderCountryFields();
 })();
 </script>
 </body>
