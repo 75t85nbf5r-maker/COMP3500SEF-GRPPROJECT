@@ -5075,5 +5075,71 @@ setInterval(syncViews, 2500);
   setTimeout(stripUnderReview, 100);
 })();
 </script>
+<script id="__vasFixDocReopen">
+(function(){
+  if (window.__vasFixDocReopenDone) return;
+  window.__vasFixDocReopenDone = true;
+
+  function getDocModal(){
+    var modal = document.getElementById("admin-doc-modal");
+    if (!modal) {
+      var host = document.createElement("div");
+      host.innerHTML = '<div id="admin-doc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:2147483647;align-items:center;justify-content:center;"><div style="background:#fff;padding:20px;border-radius:10px;max-width:740px;width:92%;max-height:85vh;overflow:auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;">Uploaded Documents</h3><button id="close-doc-modal" type="button" style="padding:5px 12px;cursor:pointer;">Close</button></div><div id="admin-doc-content"></div></div></div>';
+      modal = host.firstElementChild;
+      (document.body || document.documentElement).appendChild(modal);
+    }
+    return modal;
+  }
+
+  function forceShowModal(){
+    var modal = getDocModal();
+    modal.hidden = false;
+    modal.removeAttribute("hidden");
+    modal.style.setProperty("display", "flex", "important");
+    modal.style.setProperty("visibility", "visible", "important");
+    modal.style.setProperty("opacity", "1", "important");
+    modal.style.setProperty("pointer-events", "auto", "important");
+    modal.style.setProperty("z-index", "2147483647", "important");
+    var inner = modal.firstElementChild;
+    if (inner) {
+      inner.style.setProperty("display", "block", "important");
+      inner.style.setProperty("visibility", "visible", "important");
+      inner.style.setProperty("opacity", "1", "important");
+    }
+  }
+
+  function forceHideModal(){
+    var modal = getDocModal();
+    modal.style.setProperty("display", "none", "important");
+  }
+
+  document.addEventListener("click", function(e){
+    var target = e.target;
+    if (!target) return;
+    var closeBtn = target.id === "close-doc-modal" ? target : (target.closest && target.closest("#close-doc-modal"));
+    if (closeBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      forceHideModal();
+      return;
+    }
+    var modal = document.getElementById("admin-doc-modal");
+    if (modal && target === modal) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      forceHideModal();
+      return;
+    }
+    var viewBtn = target.closest ? target.closest("button") : null;
+    if (viewBtn && /View\s*Documents/i.test(viewBtn.textContent || "")) {
+      setTimeout(forceShowModal, 0);
+      setTimeout(forceShowModal, 80);
+      setTimeout(forceShowModal, 250);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
