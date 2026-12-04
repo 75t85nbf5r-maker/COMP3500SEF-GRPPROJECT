@@ -1168,7 +1168,7 @@ function renderApplicationsTable(apps) {
           ${!a.isSubmitted ? `<button class="btn-secondary" onclick="submitDraft('${a._id}')">Submit &amp; Lock</button><br/><br/>` : ''}
           <select id="app-status-${a._id}">
             <option value="Pending" ${a.status === 'Pending' ? 'selected' : ''}>Pending</option>
-            <option value="Under Review" ${a.status === 'Under Review' ? 'selected' : ''}>Under Review</option>
+            
             <option value="Approved" ${a.status === 'Approved' ? 'selected' : ''}>Approved</option>
             <option value="Rejected" ${a.status === 'Rejected' ? 'selected' : ''}>Rejected</option>
             <option value="Missing Documents" ${a.status === 'Missing Documents' ? 'selected' : ''}>Missing Documents</option>
@@ -1638,7 +1638,7 @@ refreshAll();
         const u=a.userInfo||{};
         const docs=a.documents||[];
         const infoLine=["Passport: "+(a.passportNumber||a.passport||"-"),"Age: "+(a.age||"-"),"School/Org: "+(a.hostInstitution||a.school||a.university||"-"),"Country: "+(a.destinationCountry||a.destination||a.country||"-")].join(" | ");
-        return "<div style=\"border:1px solid #d0d7de;border-radius:10px;padding:14px;margin-bottom:12px;background:#fafbfc;\"><div style=\"display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;\"><div><strong>"+(a.fullName||u.username||"Applicant")+"</strong> ("+(u.email||a.email||"N/A")+")<div style=\"font-size:13px;color:#424a53;margin-top:3px;\">"+infoLine+"</div><div style=\"font-size:12px;color:#57606a;margin-top:2px;\">Address: "+(a.currentAddress||u.address||"-")+" | Visa: "+(a.visaType||"-")+"</div></div><div><span style=\"padding:4px 10px;border-radius:999px;font-size:12px;background:#dbeafe;color:#1e40af;\">Status: <strong>"+(a.status||"Pending")+"</strong></span></div></div><div style=\"margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;\"><button onclick=\"window.__openDocs("+idx+")\" style=\"padding:6px 10px;border-radius:6px;border:1px solid #ccc;background:#fff;cursor:pointer;\">View Documents ("+docs.length+")</button><select id=\"st-"+a._id+"\" style=\"padding:6px 8px;border-radius:6px;border:1px solid #ccc;\"><option value=\"Pending\""+(a.status==="Pending"?" selected":"")+">Pending</option><option value=\"Under Review\""+(a.status==="Under Review"?" selected":"")+">Under Review</option><option value=\"Approved\""+(a.status==="Approved"?" selected":"")+">Approved</option><option value=\"Rejected\""+(a.status==="Rejected"?" selected":"")+">Rejected</option></select><input id=\"rm-"+a._id+"\" type=\"text\" placeholder=\"Officer Remark\" value=\""+(a.remarks||"")+"\" style=\"padding:6px 8px;border-radius:6px;border:1px solid #ccc;min-width:160px;\" /><button onclick=\"window.__saveStatus('"+a._id+"','"+user.role+"','"+(user.email||"admin@vas.gov.hk")+"')\" style=\"padding:6px 12px;border-radius:6px;border:none;background:#1f6feb;color:#fff;cursor:pointer;\">Update Status</button></div></div>";
+        return "<div style=\"border:1px solid #d0d7de;border-radius:10px;padding:14px;margin-bottom:12px;background:#fafbfc;\"><div style=\"display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;\"><div><strong>"+(a.fullName||u.username||"Applicant")+"</strong> ("+(u.email||a.email||"N/A")+")<div style=\"font-size:13px;color:#424a53;margin-top:3px;\">"+infoLine+"</div><div style=\"font-size:12px;color:#57606a;margin-top:2px;\">Address: "+(a.currentAddress||u.address||"-")+" | Visa: "+(a.visaType||"-")+"</div></div><div><span style=\"padding:4px 10px;border-radius:999px;font-size:12px;background:#dbeafe;color:#1e40af;\">Status: <strong>"+(a.status||"Pending")+"</strong></span></div></div><div style=\"margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;\"><button onclick=\"window.__openDocs("+idx+")\" style=\"padding:6px 10px;border-radius:6px;border:1px solid #ccc;background:#fff;cursor:pointer;\">View Documents ("+docs.length+")</button><select id=\"st-"+a._id+"\" style=\"padding:6px 8px;border-radius:6px;border:1px solid #ccc;\"><option value=\"Pending\""+(a.status==="Pending"?" selected":"")+">Pending</option><option value=\"Approved\""+(a.status==="Approved"?" selected":"")+">Approved</option><option value=\"Rejected\""+(a.status==="Rejected"?" selected":"")+">Rejected</option></select><input id=\"rm-"+a._id+"\" type=\"text\" placeholder=\"Officer Remark\" value=\""+(a.remarks||"")+"\" style=\"padding:6px 8px;border-radius:6px;border:1px solid #ccc;min-width:160px;\" /><button onclick=\"window.__saveStatus('"+a._id+"','"+user.role+"','"+(user.email||"admin@vas.gov.hk")+"')\" style=\"padding:6px 12px;border-radius:6px;border:none;background:#1f6feb;color:#fff;cursor:pointer;\">Update Status</button></div></div>";
       }).join("");
     }catch(e){listEl.innerHTML="<p style=\"color:#cf222e;\">Error: "+e.message+"</p>";}
   }
@@ -5036,6 +5036,43 @@ setInterval(syncViews, 2500);
   }
   window.addEventListener("DOMContentLoaded", function(){ setTimeout(applyPendingDefault, 120); });
   window.addEventListener("load", function(){ setTimeout(applyPendingDefault, 200); });
+})();
+</script>
+<script id="__vasFixRemoveUnderReview">
+(function(){
+  if (window.__vasFixRemoveUnderReviewDone) return;
+  window.__vasFixRemoveUnderReviewDone = true;
+
+  function stripUnderReview(){
+    var selects = Array.prototype.slice.call(document.querySelectorAll("select[id^='st-'], select"));
+    selects.forEach(function(sel){
+      var opts = Array.prototype.slice.call(sel.options || []);
+      var hasUnderReview = opts.some(function(o){
+        return /^under\s*review$/i.test((o.value || o.textContent || "").trim());
+      });
+      if (!hasUnderReview) return;
+      var wasUnderReview = /^under\s*review$/i.test((sel.value || "").trim());
+      opts.forEach(function(o){
+        if (/^under\s*review$/i.test((o.value || o.textContent || "").trim())) {
+          o.remove();
+        }
+      });
+      if (wasUnderReview) {
+        var pendingOpt = Array.prototype.slice.call(sel.options || []).find(function(o){
+          return /^pending$/i.test((o.value || o.textContent || "").trim());
+        });
+        if (pendingOpt) sel.value = pendingOpt.value;
+      }
+    });
+  }
+
+  var obs = new MutationObserver(function(){ stripUnderReview(); });
+  if (document.documentElement) {
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
+  window.addEventListener("DOMContentLoaded", stripUnderReview);
+  window.addEventListener("load", stripUnderReview);
+  setTimeout(stripUnderReview, 100);
 })();
 </script>
 </body>
