@@ -5320,5 +5320,109 @@ setInterval(syncViews, 2500);
   }
 })();
 </script>
+<script id="__vasFixFileInputTrilingual">
+(function(){
+  if (window.__vasFixFileInputTrilingualDone) return;
+  window.__vasFixFileInputTrilingualDone = true;
+
+  const TEXTS = {
+    en: {
+      choose: "Choose File",
+      none: "No file chosen",
+      multi: (n) => n + " files chosen"
+    },
+    tw: {
+      choose: "選擇檔案",
+      none: "未選擇任何檔案",
+      multi: (n) => "已選擇 " + n + " 個檔案"
+    },
+    cn: {
+      choose: "选择文件",
+      none: "未选择任何文件",
+      multi: (n) => "已选择 " + n + " 个文件"
+    }
+  };
+
+  function detectLang(){
+    const sel = document.getElementById("langSelect") ||
+      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
+    const val = sel ? String(sel.value || "").trim().toLowerCase() : "";
+    const txt = (sel && sel.selectedOptions && sel.selectedOptions[0])
+      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
+      : "";
+    const probe = val + " " + txt;
+    if (/zh[-_]?cn|hans|简体|简中/.test(probe)) return "cn";
+    if (/zh[-_]?tw|zh[-_]?hk|hant|繁體|繁体/.test(probe)) return "tw";
+    if (/^en|english/.test(probe)) return "en";
+
+    const bodyTxt = (document.body && document.body.innerText) || "";
+    if (/逗留期限计算器/.test(bodyTxt)) return "cn";
+    if (/逗留期限計算器/.test(bodyTxt)) return "tw";
+    return "en";
+  }
+
+  function getStatusText(input, lang){
+    const t = TEXTS[lang] || TEXTS.en;
+    const files = input.files;
+    if (!files || files.length === 0) return t.none;
+    if (files.length === 1) return files[0].name;
+    return t.multi(files.length);
+  }
+
+  function enhanceFileInputs(){
+    const lang = detectLang();
+    const t = TEXTS[lang] || TEXTS.en;
+    const inputs = Array.from(document.querySelectorAll("input[type='file']"));
+
+    inputs.forEach((inp, idx) => {
+      if (inp.dataset.vasCustomFileWrapped === "1") {
+        const wrap = inp.nextElementSibling;
+        if (wrap && wrap.classList && wrap.classList.contains("vas-custom-file-ui")) {
+          const btn = wrap.querySelector(".vas-custom-file-btn");
+          const label = wrap.querySelector(".vas-custom-file-label");
+          if (btn && btn.textContent !== t.choose) btn.textContent = t.choose;
+          const st = getStatusText(inp, lang);
+          if (label && label.textContent !== st) label.textContent = st;
+        }
+        return;
+      }
+
+      inp.dataset.vasCustomFileWrapped = "1";
+      inp.style.display = "none";
+
+      const ui = document.createElement("span");
+      ui.className = "vas-custom-file-ui";
+      ui.style.cssText = "display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;vertical-align:middle;";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vas-custom-file-btn";
+      btn.textContent = t.choose;
+      btn.style.cssText = "padding:4px 10px;border:1px solid #9ca3af;border-radius:4px;background:#f3f4f6;color:#111827;font-size:13px;cursor:pointer;";
+
+      const label = document.createElement("span");
+      label.className = "vas-custom-file-label";
+      label.textContent = getStatusText(inp, lang);
+      label.style.cssText = "font-size:13px;color:#374151;";
+
+      btn.addEventListener("click", () => inp.click());
+      inp.addEventListener("change", () => {
+        label.textContent = getStatusText(inp, detectLang());
+      });
+
+      ui.appendChild(btn);
+      ui.appendChild(label);
+      inp.insertAdjacentElement("afterend", ui);
+    });
+  }
+
+  enhanceFileInputs();
+  setInterval(enhanceFileInputs, 250);
+  document.addEventListener("change", () => setTimeout(enhanceFileInputs, 40));
+  if (window.MutationObserver) {
+    new MutationObserver(enhanceFileInputs).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  }
+})();
+</script>
 </body>
 </html>
