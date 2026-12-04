@@ -4986,5 +4986,278 @@ setInterval(syncViews, 2500);
   setInterval(ensureStayCalcControls, 300);
 })();
 </script>
+<script id="__vasRestoreEnLabels">
+(function(){
+  if (window.__vasRestoreEnLabelsDone) return;
+  window.__vasRestoreEnLabelsDone = true;
+
+  const EN_PAIRS = [
+    ["申請人帳戶", "Applicant Account"],
+    ["申请人账户", "Applicant Account"],
+    ["目的地國家 / 地區", "Destination Country / Region"],
+    ["目的地國家/地區", "Destination Country / Region"],
+    ["目的地国家 / 地区", "Destination Country / Region"],
+    ["簽證類別", "Visa Category"],
+    ["签证类别", "Visa Category"],
+    ["全名（須與護照相同）", "Full Name (Must match passport)"],
+    ["全名(須與護照相同)", "Full Name (Must match passport)"],
+    ["全名（须与护照相同）", "Full Name (Must match passport)"],
+    ["年齡", "Age"],
+    ["年龄", "Age"],
+    ["護照號碼", "Passport Number"],
+    ["护照号码", "Passport Number"],
+    ["護照有效期", "Passport Expiry Date"],
+    ["护照有效期", "Passport Expiry Date"],
+    ["現時居住地址", "Current Residential Address"],
+    ["现时居住地址", "Current Residential Address"],
+    ["學校 / 大學 / 機構", "School / University / Institution"],
+    ["學校/大學/機構", "School / University / Institution"],
+    ["学校 / 大学 / 机构", "School / University / Institution"],
+    ["當地住宿地址（如有）", "Local Accommodation Address (if any)"],
+    ["當地住宿地址(如有)", "Local Accommodation Address (if any)"],
+    ["当地住宿地址（如有）", "Local Accommodation Address (if any)"],
+    ["英國學生簽證專屬要求：", "UK Student Visa Specific Requirements:"],
+    ["英国学生签证专属要求：", "UK Student Visa Specific Requirements:"],
+    ["14 位數字 CAS 編號", "14-Digit CAS Number"],
+    ["14 位数字 CAS 编号", "14-Digit CAS Number"],
+    ["是否符合 28 日銀行存款規定？", "Meets 28-Day Bank Funds Rule?"],
+    ["是否符合 28 日银行存款规定？", "Meets 28-Day Bank Funds Rule?"],
+    ["初步證明文件類別", "Preliminary Supporting Document Type"],
+    ["初步证明文件类别", "Preliminary Supporting Document Type"],
+    ["選擇 PDF／圖片檔案（上限 10MB）", "Select PDF / Image File (Max 10MB)"],
+    ["選擇 PDF/圖片檔案（上限 10MB）", "Select PDF / Image File (Max 10MB)"],
+    ["选择 PDF／图片文件（上限 10MB）", "Select PDF / Image File (Max 10MB)"],
+    ["提交申請並發送電郵提示", "Submit Application & Send Email Alert"],
+    ["提交申请并发送电邮提醒", "Submit Application & Send Email Alert"]
+  ];
+
+  function isEnglishSelected(){
+    const sel = document.getElementById("langSelect") ||
+      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
+    if (!sel) return false;
+    const val = String(sel.value || "").trim().toLowerCase();
+    const optTxt = (sel.selectedOptions && sel.selectedOptions[0])
+      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
+      : "";
+    return val === "en" || val.startsWith("en-") || optTxt === "english" || optTxt.includes("english");
+  }
+
+  function applyEnglishIfNeeded(){
+    if (!isEnglishSelected()) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      const tag = parent.tagName;
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA") continue;
+      const raw = node.nodeValue;
+      if (!raw) continue;
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+
+      for (let i = 0; i < EN_PAIRS.length; i++) {
+        const zh = EN_PAIRS[i][0];
+        const en = EN_PAIRS[i][1];
+        if (trimmed === zh) {
+          const leading = (raw.match(/^s*/) || [""])[0];
+          const trailing = (raw.match(/s*$/) || [""])[0];
+          const next = leading + en + trailing;
+          if (node.nodeValue !== next) node.nodeValue = next;
+          break;
+        }
+      }
+    }
+  }
+
+  applyEnglishIfNeeded();
+  setInterval(applyEnglishIfNeeded, 300);
+  document.addEventListener("change", function(){
+    setTimeout(applyEnglishIfNeeded, 50);
+  });
+})();
+</script>
+<script id="__vasFixRemainingTwoEn">
+(function(){
+  if (window.__vasFixRemainingTwoEnDone) return;
+  window.__vasFixRemainingTwoEnDone = true;
+
+  const PHRASES = [
+    [/目的地國[家家]s*[/／]s*地區/g, "Destination Country / Region"],
+    [/目的地国[家家]s*[/／]s*地区/g, "Destination Country / Region"],
+    [/學校s*[/／]s*大學s*[/／]s*機構/g, "School / University / Institution"],
+    [/学校s*[/／]s*大学s*[/／]s*机构/g, "School / University / Institution"]
+  ];
+
+  function isEnglish(){
+    const sel = document.getElementById("langSelect") ||
+      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
+    if (!sel) return false;
+    const v = String(sel.value || "").trim().toLowerCase();
+    const t = (sel.selectedOptions && sel.selectedOptions[0])
+      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
+      : "";
+    return v === "en" || v.startsWith("en-") || t.includes("english");
+  }
+
+  function fixTwoLabels(){
+    if (!isEnglish()) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let n;
+    while ((n = walker.nextNode())) {
+      const p = n.parentElement;
+      if (!p) continue;
+      const tag = p.tagName;
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA") continue;
+      let s = n.nodeValue;
+      if (!s || !s.trim()) continue;
+      let next = s;
+      for (let i = 0; i < PHRASES.length; i++) {
+        next = next.replace(PHRASES[i][0], PHRASES[i][1]);
+      }
+      if (next !== s) n.nodeValue = next;
+    }
+  }
+
+  fixTwoLabels();
+  setInterval(fixTwoLabels, 250);
+  document.addEventListener("change", () => setTimeout(fixTwoLabels, 40));
+})();
+</script>
+<script id="__vasFixCountryBoxTrilingual">
+(function(){
+  if (window.__vasFixCountryBoxTrilingualDone) return;
+  window.__vasFixCountryBoxTrilingualDone = true;
+
+  const PAIRS = [
+    { en: "UK Student Visa Specific Requirements:", tw: "英國學生簽證專屬要求：", cn: "英国学生签证专属要求：" },
+    { en: "14-Digit CAS Number", tw: "14 位數字 CAS 編號", cn: "14 位数字 CAS 编号" },
+    { en: "Meets 28-Day Bank Funds Rule?", tw: "是否符合 28 日銀行存款規定？", cn: "是否符合 28 日银行存款规定？" },
+    { en: "TB Test / ATAS / Language Cert Ref", tw: "肺結核測試 / ATAS / 語言證明編號", cn: "肺结核测试 / ATAS / 语言证明编号" },
+    { en: "Required: Valid passport & Confirmation of Acceptance for Studies (CAS)", tw: "必要文件：有效護照及入學確認書（CAS）", cn: "必要文件：有效护照及入学确认书（CAS）" },
+    { en: "Conditional: Financial proof (28-day rule / sponsor consent), ATAS certificate, TB test, or under-18 parental consent & birth certificate", tw: "視情況提交：資金證明（28 日存款規定／資助人同意書）、ATAS 證書、肺結核檢測，或未滿 18 歲家長同意書及出生證明", cn: "视情况提交：资金证明（28 日存款规定／资助人同意书）、ATAS 证书、肺结核检测，或未满 18 岁家长同意书及出生证明" },
+    { en: "Upload UK Supporting File (CAS / Funds / ATAS / TB / Consent):", tw: "上載英國證明文件（CAS / 資金 / ATAS / 肺結核 / 同意書）：", cn: "上传英国证明文件（CAS / 资金 / ATAS / 肺结核 / 同意书）：" },
+
+    { en: "Singapore Student's Pass Specific Requirements:", tw: "新加坡學生證專屬要求：", cn: "新加坡学生证专属要求：" },
+    { en: "ICA / SOLAR Admission Reference", tw: "ICA / SOLAR 入學申請編號", cn: "ICA / SOLAR 入学申请编号" },
+    { en: "Course Duration (Months)", tw: "課程修讀月數", cn: "课程修读月数" },
+    { en: "Financial Support & Photo (within 3m)", tw: "經濟能力證明及近三個月證件相", cn: "经济能力证明及近三个月证件照" },
+    { en: "Required: Valid passport, approved full-time course offer, and IPA letter / application details", tw: "必要文件：有效護照、認可全日制課程取錄通知及原則性批准信（IPA）／申請資料", cn: "必要文件：有效护照、认可全日制课程录取通知及原则性批准信（IPA）／申请资料" },
+    { en: "Conditional: ICA-compliant photo, medical examination or vaccination record; issuance/entry fees apply", tw: "視情況提交：符合 ICA 規格相片、體檢或疫苗接種紀錄；須另繳簽發／入境費用", cn: "视情况提交：符合 ICA 规格照片、体检或疫苗接种记录；须另缴签发／入境费用" },
+    { en: "Upload SG Supporting File (Offer / IPA / Photo / Medical):", tw: "上載新加坡證明文件（取錄通知 / IPA / 相片 / 體檢）：", cn: "上传新加坡证明文件（录取通知 / IPA / 照片 / 体检）：" },
+
+    { en: "Taiwan Residence & Entry/Exit Permit Specific Requirements:", tw: "台灣居留及入出境許可證專屬要求：", cn: "台湾居留及入出境许可证专属要求：" },
+    { en: "HK Permanent ID Number", tw: "香港永久性居民身份證號碼", cn: "香港永久性居民身份证号码" },
+    { en: "Home Return Permit (if applicable)", tw: "回鄉證號碼（如適用）", cn: "回乡证号码（如适用）" },
+    { en: "Health Check & No Criminal Record", tw: "體檢報告及無犯罪紀錄證明", cn: "体检报告及无犯罪记录证明" },
+    { en: "Required: Valid passport/travel document, admission letter, academic records, and financial proof", tw: "必要文件：有效護照／旅行證件、入學通知書、學歷證明及財力證明", cn: "必要文件：有效护照／旅行证件、入学通知书、学历证明及财力证明" },
+    { en: "Conditional: Health check certificate & route-specific permit/visa docs (HK/Macau online entry permit vs. foreign resident student visa)", tw: "視情況提交：健康檢查證明及對應入境許可／簽證文件（港澳居民網上入台證或外籍生居留簽證）", cn: "视情况提交：健康检查证明及对应入境许可／签证文件（港澳居民网上入台证或外籍生居留签证）" },
+    { en: "Upload TW Supporting File (Admission / Transcript / Permit / Health Check):", tw: "上載台灣證明文件（入學通知 / 成績單 / 入台證 / 體檢）：", cn: "上传台湾证明文件（入学通知 / 成绩单 / 入台证 / 体检）：" }
+  ];
+
+  function norm(s){
+    return String(s || "").replace(/s+/g, " ").replace(/／/g, "/").replace(/（/g, "(").replace(/）/g, ")").trim();
+  }
+
+  const LOOKUP = {};
+  PAIRS.forEach(p => {
+    LOOKUP[norm(p.en)] = p;
+    LOOKUP[norm(p.tw)] = p;
+    LOOKUP[norm(p.cn)] = p;
+  });
+
+  function detectLang(){
+    const sel = document.getElementById("langSelect") ||
+      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
+    const val = sel ? String(sel.value || "").trim().toLowerCase() : "";
+    const txt = (sel && sel.selectedOptions && sel.selectedOptions[0])
+      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
+      : "";
+    const probe = val + " " + txt;
+    if (/zh[-_]?cn|hans|简体|简中/.test(probe)) return "cn";
+    if (/zh[-_]?tw|zh[-_]?hk|hant|繁體|繁体/.test(probe)) return "tw";
+    if (/^en|english/.test(probe)) return "en";
+
+    const bodyTxt = (document.body && document.body.innerText) || "";
+    if (/留学及移民签证申请表|逗留期限计算器/.test(bodyTxt)) return "cn";
+    if (/留學及移民簽證申請表|逗留期限計算器/.test(bodyTxt)) return "tw";
+    return "en";
+  }
+
+  function syncCountrySpecificBox(){
+    const lang = detectLang();
+    const formRoot = document.getElementById("appForm") ||
+      Array.from(document.querySelectorAll("form, div, section")).find(el =>
+        /Visas*/s*Immigrations*Applications*Form|簽證s*/s*移民申請表|签证s*/s*移民申请表/i.test(el.innerText || "")
+      ) || document.body;
+
+    const walker = document.createTreeWalker(formRoot, NodeFilter.SHOW_TEXT, null);
+    let n;
+    while ((n = walker.nextNode())) {
+      const p = n.parentElement;
+      if (!p) continue;
+      const tag = p.tagName;
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA") continue;
+      const raw = n.nodeValue;
+      if (!raw || !raw.trim()) continue;
+      const entry = LOOKUP[norm(raw)];
+      if (entry && entry[lang]) {
+        const lead = (raw.match(/^s*/) || [""])[0];
+        const trail = (raw.match(/s*$/) || [""])[0];
+        const nextVal = lead + entry[lang] + trail;
+        if (n.nodeValue !== nextVal) {
+          n.nodeValue = nextVal;
+        }
+      }
+    }
+  }
+
+  syncCountrySpecificBox();
+  setInterval(syncCountrySpecificBox, 120);
+  document.addEventListener("change", () => {
+    syncCountrySpecificBox();
+    setTimeout(syncCountrySpecificBox, 20);
+    setTimeout(syncCountrySpecificBox, 80);
+  });
+  if (window.MutationObserver) {
+    new MutationObserver(syncCountrySpecificBox).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  }
+})();
+</script>
+<script id="__vasFixSgDetailsClean">
+(function(){
+  if (window.__vasFixSgDetailsCleanDone) return;
+  window.__vasFixSgDetailsCleanDone = true;
+
+  const TARGET = "Required: Valid passport, approved full-time course offer, and IPA letter / application details";
+
+  function normalizeSgDetails(){
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let n;
+    while ((n = walker.nextNode())) {
+      const p = n.parentElement;
+      if (!p || p.tagName === "SCRIPT" || p.tagName === "STYLE" || p.tagName === "TEXTAREA") continue;
+      const raw = n.nodeValue;
+      if (!raw) continue;
+      const idx = raw.indexOf("Required: Valid passport, approved full-time course offer, and IPA letter / application detail");
+      if (idx !== -1) {
+        const prefix = raw.slice(0, idx);
+        const afterPrefix = raw.slice(idx + TARGET.length);
+        const restTrimmed = afterPrefix.replace(/^s+/, "");
+        const nextVal = prefix + TARGET + restTrimmed;
+        if (n.nodeValue !== nextVal) {
+          n.nodeValue = nextVal;
+        }
+      }
+    }
+  }
+
+  normalizeSgDetails();
+  setInterval(normalizeSgDetails, 120);
+  if (window.MutationObserver) {
+    new MutationObserver(normalizeSgDetails).observe(document.body || document.documentElement, { childList: true, subtree: true, characterData: true });
+  }
+})();
+</script>
 </body>
 </html>
