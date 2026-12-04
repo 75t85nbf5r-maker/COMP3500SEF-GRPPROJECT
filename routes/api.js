@@ -449,4 +449,14 @@ router.patch("/admin/applications/:id/status", requireStaff, async (req, res) =>
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+
+router.get('/applications/:id/documents', async (req, res) => {
+try {
+const docs = await Document.find({ applicationId: req.params.id }).sort({ createdAt: -1 }).lean();
+return res.json({ documents: docs, data: docs });
+} catch (err) {
+return res.status(500).json({ error: err.message });
+}
+});
+
 module.exports = router;

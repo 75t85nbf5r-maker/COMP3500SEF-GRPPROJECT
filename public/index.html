@@ -532,6 +532,141 @@ body.vas-is-admin [id*="completed-cases"] {
   display: none !important;
 }
 </style>
+<script id="__vasFixCleanDocModal">
+(function(){
+  if (window.__vasFixCleanDocModalReady) return;
+  window.__vasFixCleanDocModalReady = true;
+
+  function ensureModal(){
+    var modal = document.getElementById("admin-doc-modal");
+    if (!modal) {
+      var host = document.createElement("div");
+      host.innerHTML = '<div id="admin-doc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:2147483647;align-items:center;justify-content:center;"><div style="background:#fff;padding:20px;border-radius:10px;max-width:740px;width:92%;max-height:85vh;overflow:auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;">Uploaded Documents</h3><button id="close-doc-modal" type="button" style="padding:5px 12px;cursor:pointer;">Close</button></div><div id="admin-doc-content"></div></div></div>';
+      modal = host.firstElementChild;
+      (document.body || document.documentElement).appendChild(modal);
+    }
+    var body = document.getElementById("admin-doc-content");
+    if (!body) {
+      var box = modal.querySelector("div:last-child") || modal;
+      body = document.createElement("div");
+      body.id = "admin-doc-content";
+      box.appendChild(body);
+    }
+    return { modal: modal, body: body };
+  }
+
+  function openModal(){
+    var ref = ensureModal();
+    ref.modal.hidden = false;
+    ref.modal.removeAttribute("hidden");
+    ref.modal.style.setProperty("display", "flex", "important");
+    ref.modal.style.setProperty("visibility", "visible", "important");
+    ref.modal.style.setProperty("opacity", "1", "important");
+    ref.modal.style.setProperty("pointer-events", "auto", "important");
+    ref.modal.style.setProperty("z-index", "2147483647", "important");
+  }
+
+  function closeModal(){
+    var ref = ensureModal();
+    ref.modal.style.setProperty("display", "none", "important");
+  }
+
+  function toWebPath(raw){
+    if (!raw || typeof raw !== "string") return "";
+    var s = raw.trim();
+    if (!s) return "";
+    if (s.indexOf("data:image/") === 0 || s.indexOf("http://") === 0 || s.indexOf("https://") === 0) return s;
+    s = s.replace(/\\/g, "/").replace(/^\.\//, "");
+    if (s.toLowerCase().indexOf("public/") === 0) s = s.slice(7);
+    if (s.charAt(0) !== "/") s = "/" + s;
+    return s;
+  }
+
+  function renderDocs(docs){
+    var ref = ensureModal();
+    if (!Array.isArray(docs) || !docs.length) {
+      ref.body.innerHTML = '<p style="color:#57606a;margin:0;">No documents uploaded.</p>';
+      return;
+    }
+    ref.body.innerHTML = docs.map(function(d, idx){
+      var item = (d && typeof d === "object") ? d : { filePath: String(d) };
+      var docType = item.documentType || item.docType || item.type || item.fileName || item.filename || ("Document " + (idx + 1));
+      var status = item.uploadStatus || item.verified || item.status || "Uploaded";
+      var rawPath = item.filePath || item.fileUrl || item.url || item.path || "";
+      var src = toWebPath(rawPath);
+      var img = src ? '<div style="margin-top:8px;"><img src="' + src + '" alt="' + docType + '" style="max-width:100%;max-height:420px;border-radius:8px;border:1px solid #d0d7de;display:block;" onerror="this.style.display=\'none\';" /></div>' : '';
+      var link = src ? '<div style="margin-top:6px;"><a href="' + src + '" target="_blank" rel="noopener noreferrer">Open File</a></div>' : '';
+      return '<div style="border-bottom:1px solid #e5e7eb;padding:12px 0;"><div><strong>' + docType + '</strong></div><div style="font-size:12px;color:#57606a;">Status: ' + status + (rawPath ? ' | Path: ' + rawPath : '') + '</div>' + img + link + '</div>';
+    }).join("");
+  }
+
+  function findAppId(btn, idx){
+    if (btn) {
+      var card = btn.closest("div[style*='border:1px solid #d0d7de']") || btn.parentElement;
+      if (card) {
+        var sel = card.querySelector("[id^='st-']");
+        if (sel && sel.id && sel.id.length > 3) return sel.id.slice(3);
+      }
+    }
+    if (window.__vasAppIds && window.__vasAppIds[idx]) return String(window.__vasAppIds[idx]);
+    return "";
+  }
+
+  function handleViewDocs(btn, idx){
+    openModal();
+    var ref = ensureModal();
+    ref.body.innerHTML = '<p style="color:#57606a;margin:0;">Loading documents...</p>';
+    var fallbackDocs = (window.__vasDocs && Array.isArray(window.__vasDocs[idx])) ? window.__vasDocs[idx] : [];
+    var appId = findAppId(btn, idx);
+    if (!appId) {
+      renderDocs(fallbackDocs);
+      return;
+    }
+    fetch("/api/applications/" + encodeURIComponent(appId) + "/documents")
+      .then(function(res){ return res.ok ? res.json() : null; })
+      .then(function(data){
+        var rows = data ? (Array.isArray(data) ? data : (data.documents || data.data || [])) : [];
+        renderDocs(rows.length ? rows : fallbackDocs);
+      })
+      .catch(function(){ renderDocs(fallbackDocs); });
+  }
+
+  try {
+    Object.defineProperty(window, "__openDocs", {
+      configurable: true,
+      enumerable: true,
+      get: function(){ return function(i){ handleViewDocs(null, i); }; },
+      set: function(){}
+    });
+  } catch (_) {
+    window.__openDocs = function(i){ handleViewDocs(null, i); };
+  }
+
+  document.addEventListener("click", function(e){
+    var target = e.target;
+    if (!target) return;
+    var closeBtn = target.id === "close-doc-modal" ? target : (target.closest && target.closest("#close-doc-modal"));
+    if (closeBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      closeModal();
+      return;
+    }
+    var viewBtn = target.closest ? target.closest("button") : null;
+    if (viewBtn) {
+      var oc = viewBtn.getAttribute("onclick") || "";
+      var match = oc.match(/__openDocs\(\s*(\d+)\s*\)/);
+      if (match) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        handleViewDocs(viewBtn, Number(match[1]));
+      }
+    }
+  }, true);
+})();
+</script>
 </head>
 <body>
 <header class="navbar">
@@ -2387,24 +2522,6 @@ refreshAll();
 })();
 </script>
 <script>(function(){if(window.__vasForceSubmitSync)return;window.__vasForceSubmitSync=true;function collectNow(){const d={};const els=Array.from(document.querySelectorAll("input,select,textarea"));els.forEach(el=>{if(!el||el.type==="file"||el.type==="password")return;const val=(el.value||"").trim();if(!val)return;const box=el.closest("div,label,td")||el.parentElement;const lbl=((box?box.innerText:"").split("\n")[0]||el.name||el.id||el.placeholder||"").toLowerCase();if(/destination country|target country/.test(lbl))d.targetCountry=val;else if(/visa type/.test(lbl))d.visaType=val;else if(/full name/.test(lbl))d.fullName=val;else if(/\bage\b/.test(lbl))d.age=val;else if(/passport expiry/.test(lbl))d.passportExpiry=val;else if(/passport number/.test(lbl))d.passportNumber=val;else if(/current residential address/.test(lbl))d.currentAddress=val;else if(/host school|university|company/.test(lbl))d.hostInstitutionOrCompany=val;else if(/local accommodation/.test(lbl))d.localAccommodationAddress=val;else if(/permanent id|id number|hkid/.test(lbl))d.hkPermanentId=val;else if(/home return permit/.test(lbl))d.homeReturnPermit=val;else if(/health check/.test(lbl))d.healthCheck=val;});return d;}const origFetch=window.fetch.bind(window);window.fetch=async function(u,o={}){if(String(u).includes("/api/applications")&&o&&o.method&&o.method.toUpperCase()==="POST"){const c=collectNow();let p={};if(typeof o.body==="string"){try{p=JSON.parse(o.body);}catch(_){p={};}}if(c.targetCountry)p.targetCountry=c.targetCountry;if(c.visaType)p.visaType=c.visaType;p.applicantDetails={...(p.applicantDetails||{}),...(c.fullName?{fullName:c.fullName}:{}),...(c.age?{age:Number(c.age)}:{}),...(c.passportNumber?{passportNumber:c.passportNumber}:{}),...(c.passportExpiry?{passportExpiry:c.passportExpiry}:{}),...(c.currentAddress?{currentAddress:c.currentAddress}:{}),...(c.hostInstitutionOrCompany?{hostInstitutionOrCompany:c.hostInstitutionOrCompany}:{}),...(c.localAccommodationAddress?{localAccommodationAddress:c.localAccommodationAddress}:{})};p.countrySpecificData={...(p.countrySpecificData||{}),...(c.hkPermanentId?{hkPermanentId:c.hkPermanentId}:{}),...(c.homeReturnPermit?{homeReturnPermit:c.homeReturnPermit}:{}),...(c.healthCheck?{healthCheck:c.healthCheck}:{})};o.headers={...(o.headers||{}),"Content-Type":"application/json"};o.body=JSON.stringify(p);}return origFetch(u,o);};})();</script><script>(function(){if(window.__vasAttachFileOnSubmit)return;window.__vasAttachFileOnSubmit=true;function readFileAsDataUrl(file){return new Promise((res)=>{if(!file)return res("");const r=new FileReader();r.onload=()=>res(typeof r.result==="string"?r.result:"");r.onerror=()=>res("");r.readAsDataURL(file);});}const orig=window.fetch.bind(window);window.fetch=async function(u,o={}){if(String(u).includes("/api/applications")&&o&&o.method&&o.method.toUpperCase()==="POST"){const finp=Array.from(document.querySelectorAll("input[type=file]")).find((i)=>i.files&&i.files[0]);const f=finp&&finp.files[0];let p={};if(typeof o.body==="string"){try{p=JSON.parse(o.body);}catch(_){p={};}}const tInp=Array.from(document.querySelectorAll("input[type=text]")).find((i)=>/passport|document/i.test(i.value||i.placeholder||""));if(tInp&&tInp.value.trim())p.documentType=tInp.value.trim();if(f){p.hasAttachment=true;p.fileName=f.name;p.fileData=await readFileAsDataUrl(f);}o.headers={...(o.headers||{}),"Content-Type":"application/json"};o.body=JSON.stringify(p);}const res=await orig(u,o);if(String(u).includes("/api/admin/applications")){setTimeout(()=>{const apps=window.__vasAppsList||[];const listEl=document.getElementById("admin-app-list");if(!listEl)return;Array.from(listEl.children).forEach((card,idx)=>{const a=apps[idx];if(!a)return;const openBtn=card.querySelector(".vas-open-detail-btn");if(openBtn){const prev=openBtn.onclick;openBtn.onclick=()=>{if(typeof prev==="function")prev();setTimeout(()=>{const bodyEl=document.getElementById("vas-detail-body");if(!bodyEl)return;(a.documents||[]).forEach((d)=>{const src=d.filePath||d.fileUrl||"";if(src&&!bodyEl.querySelector("[data-vas-doc=\""+src+"\"]")){const wrap=document.createElement("div");wrap.setAttribute("data-vas-doc",src);wrap.style.cssText="margin-top:10px;padding:8px;border:1px solid #d0d7de;border-radius:8px;background:#f8fafc;";wrap.innerHTML="<div style=\"font-size:12px;font-weight:600;margin-bottom:6px;\">"+(d.documentType||"Document")+": <a href=\""+src+"\" target=\"_blank\">"+src+"</a></div>"+(/\.(png|jpe?g|gif|webp)$/i.test(src)?"<img src=\""+src+"\" style=\"max-width:100%;max-height:240px;border-radius:6px;\" />":"");bodyEl.appendChild(wrap);}});},80);};}});},260);}return res;};})();</script><script>(function(){if(window.__vasDocModalPreview)return;window.__vasDocModalPreview=true;setInterval(()=>{const modal=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Uploaded Documents")&&d.innerText.includes("No file URL"));if(!modal)return;const apps=window.__vasAppsList||[];const allDocs=apps.flatMap((a)=>a.documents||[]);const blocks=Array.from(modal.querySelectorAll("div")).filter((d)=>d.innerText&&d.innerText.includes("No file URL")&&d.children.length<=4);blocks.forEach((blk,i)=>{const d=allDocs[i]||allDocs[0];if(!d)return;const src=d.fileUrl||d.filePath||d.url||"";const dtype=d.documentType||d.docType||d.type||"Passport";if(src){blk.innerHTML="<div style=\"font-weight:700;\">"+dtype+"</div><div style=\"font-size:12px;color:#0969da;margin:4px 0;\"><a href=\""+src+"\" target=\"_blank\">Open File: "+src+"</a></div>"+(/\.(png|jpe?g|gif|webp)$/i.test(src)?"<img src=\""+src+"\" style=\"max-width:100%;max-height:240px;border-radius:8px;border:1px solid #cbd5e1;margin-top:6px;\" />":"");}});},300);})();</script><script>(function(){if(window.__vasDocCloseX)return;window.__vasDocCloseX=true;function closeDocModal(el){const box=el.closest("div[style*=\"position: fixed\"]")||el.closest("div[style*=\"position:fixed\"]")||el.parentElement;if(box)box.remove();}document.addEventListener("keydown",(e)=>{if(e.key==="Escape"){const m=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Open File:")&&getComputedStyle(d).position==="fixed");if(m)m.remove();}});setInterval(()=>{const link=Array.from(document.querySelectorAll("a")).find((a)=>/Open File:/i.test(a.innerText||""));if(!link)return;const card=link.closest("div[style*=\"background\"]")||link.parentElement.parentElement;if(!card)return;if(getComputedStyle(card).position==="static")card.style.position="relative";if(!card.querySelector(".vas-x-close-btn")){const btn=document.createElement("button");btn.type="button";btn.className="vas-x-close-btn";btn.innerHTML="&times;";btn.title="Close";btn.style.cssText="position:absolute;top:10px;right:12px;width:32px;height:32px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;font-size:20px;line-height:1;font-weight:700;cursor:pointer;z-index:9999;";btn.onclick=()=>closeDocModal(card);card.appendChild(btn);}},250);})();</script><script>(function(){if(window.__vasSafeRemarkSync)return;window.__vasSafeRemarkSync=true;const byId={};document.addEventListener("click",(e)=>{const b=e.target&&e.target.closest("button");if(!b)return;if(/Update Status/i.test((b.textContent||"").trim())){const oc=b.getAttribute("onclick")||"";const m=oc.match(/\x27([a-f0-9]{24})\x27/i);if(m){const inp=document.getElementById("rm-"+m[1]);if(inp)byId[m[1]]=inp.value.trim();}}},true);setInterval(()=>{try{const modal=Array.from(document.querySelectorAll("div")).find((d)=>d.innerText&&d.innerText.includes("Application Details")&&d.innerText.includes("Officer Remark"));if(!modal)return;const apps=window.__vasAppsList||[];const title=(modal.querySelector("h2,h3,h4")||{}).textContent||"";const name=title.split("—")[1]?title.split("—")[1].trim():"";const app=apps.find((a)=>a&&a.applicantDetails&&a.applicantDetails.fullName===name);if(!app)return;const val=(app._id&&Object.prototype.hasOwnProperty.call(byId,app._id))?byId[app._id]:String(app.remarks||app.rejectionReason||"").trim();Array.from(modal.querySelectorAll("tr")).forEach((tr)=>{const tds=tr.querySelectorAll("td");if(tds.length>=2&&/Officer Remark/i.test((tds[0].textContent||"").trim()))tds[1].textContent=val||"-";});}catch(_){}},250);})();</script><script>(function(){if(window.__vasHideTrackerForUser)return;window.__vasHideTrackerForUser=true;function syncTrackerVisibility(){try{const txt=(document.body&&document.body.innerText)||"";const isAdmin=/Logged in as admin|Signed in as admin@vas\.gov\.hk|Immigration Officer \/ Admin Review Dashboard/i.test(txt);const headings=Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6,div,p,span")).filter((el)=>el.children.length<=2&&/Application Progress Tracker & Officer Review/i.test((el.textContent||"").trim()));headings.forEach((hd)=>{let box=hd;for(let i=0;i<5&&box&&box.parentElement&&box.parentElement!==document.body;i++){if(box.querySelector&&box.querySelector("table"))break;box=box.parentElement;}if(!box||box===document.body)box=hd.parentElement||hd;const __d=isAdmin?"":"none";if(box.style.display!==__d)box.style.display=__d;});}catch(_){}}setInterval(syncTrackerVisibility,2000);window.addEventListener("DOMContentLoaded",syncTrackerVisibility);syncTrackerVisibility();})();</script><style id="__vasTrackerOnlyCss">body:not(.vas-is-admin) [data-vas-tracker="1"]{display:none!important;}</style><script>(function(){if(window.__vasTrackerOnlyJs)return;window.__vasTrackerOnlyJs=true;function applyTrackerOnly(){const t=(document.body&&document.body.innerText)||"";const isAdmin=/Logged in as admin|Signed in as admin@vas\.gov\.hk|Immigration Officer \/ Admin Review Dashboard/i.test(t);document.body.classList.toggle("vas-is-admin",isAdmin);if(isAdmin)return;const targets=Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6,div,p,span")).filter((el)=>{const txt=(el.textContent||"").trim();return txt==="Application Progress Tracker & Officer Review"||(el.children.length<=2&&txt.includes("Application Progress Tracker & Officer Review"));});targets.forEach((el)=>{let cur=el;let container=null;for(let i=0;i<4&&cur&&cur.parentElement&&cur.parentElement!==document.body;i++){cur=cur.parentElement;if(cur.querySelector&&cur.querySelector("table")&&!cur.innerText.includes("Visa / Immigration Application Form")){container=cur;break;}}if(!container)container=el.parentElement||el;if(container&&container!==document.body&&!container.innerText.includes("Visa / Immigration Application Form")){container.setAttribute("data-vas-tracker","1");}});}applyTrackerOnly();setInterval(applyTrackerOnly,1000);})();</script>
-<script id="__vasFixFormOnly">
-(function(){
-function ensureForm(lang){
-/* allow all langs */
-const f=document.getElementById("appForm");
-if(!f) return;
-f.style.setProperty("display","block","important");
-const c=f.closest(".card");
-if(c) c.style.setProperty("display","block","important");
-}
-const orig=window.changeLanguage;
-window.changeLanguage=function(lang){
-if(typeof orig==="function") orig(lang);
-ensureForm(lang);
-setTimeout(()=>ensureForm(lang),800);
-};
-})();
-</script>
 
 <script id="__vasFormI18nSafe">
 (function(){
@@ -3709,78 +3826,6 @@ setInterval(syncViews, 2500);
   setTimeout(syncStrictMine, 250);
 })();
 </script>
-<script id="__vasFixLoginDocApps">
-(function(){
-  function isHex24(v){
-    return typeof v === "string" && /^[a-f0-9]{24}$/i.test(v.trim());
-  }
-  function getCurrentUser(){
-    var u = window.currentUser || {};
-    var id = (u.id || u._id) ? String(u.id || u._id).trim() : "";
-    var email = u.email ? String(u.email).trim().toLowerCase() : "";
-    var username = u.username ? String(u.username).trim().toLowerCase() : "";
-    if (!email || !username || !id) {
-      var txt = (document.body && document.body.innerText) || "";
-      var m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
-      if (m) {
-        if (!username) username = m[1].trim().toLowerCase();
-        if (!email) email = m[3].trim().toLowerCase();
-      }
-    }
-    return { id: id, email: email, username: username };
-  }
-  function matchesUser(app, u){
-    if (!app || !isHex24(app._id)) return false;
-    var uid = (app.userId && (app.userId._id || app.userId.id)) ? String(app.userId._id || app.userId.id).trim() : (typeof app.userId === "string" ? app.userId.trim() : "");
-    var aEmail = String((app.applicantDetails && app.applicantDetails.email) || (app.userId && app.userId.email) || app.email || "").trim().toLowerCase();
-    var aName = String((app.applicantDetails && app.applicantDetails.fullName) || app.fullName || "").trim().toLowerCase();
-    if (u.id && uid && uid === u.id) return true;
-    if (u.email && aEmail && aEmail === u.email) return true;
-    if (u.username && aName && aName === u.username) return true;
-    return false;
-  }
-  async function refreshMyDocApps(){
-    var sel = document.getElementById("docAppId");
-    if (!sel) return;
-    var u = getCurrentUser();
-    if (!u.email && !u.username && !u.id) return;
-    var apps = [];
-    try {
-      var r = await fetch("/api/applications?_t=" + Date.now(), { cache: "no-store" });
-      if (r.ok) {
-        var d = await r.json();
-        if (Array.isArray(d)) { apps = d; window.cachedApps = d; }
-      }
-    } catch (e) {}
-    if (!apps.length && Array.isArray(window.cachedApps)) apps = window.cachedApps;
-    var mine = apps.filter(function(a){ return matchesUser(a, u); });
-    var prev = isHex24(sel.value) ? sel.value : "";
-    if (mine.length > 0) {
-      sel.innerHTML = mine.map(function(a){
-        var label = ((a.applicantDetails && a.applicantDetails.fullName) || u.username || "My Application") + " - " + (a.targetCountry || "") + (a.status ? " (" + a.status + ")" : "");
-        return "<option value=\"" + a._id + "\">" + label + "</option>";
-      }).join("");
-      if (prev && Array.from(sel.options).some(function(o){ return o.value === prev; })) {
-        sel.value = prev;
-      } else if (sel.options.length > 0) {
-        sel.selectedIndex = 0;
-      }
-    } else {
-      sel.innerHTML = "<option value=\"\">No application under " + (u.email || u.username || "current account") + "</option>";
-    }
-  }
-  document.addEventListener("click", function(e){
-    var btn = e.target && e.target.closest ? e.target.closest("button") : null;
-    if (btn && /login/i.test(btn.textContent || "")) {
-      setTimeout(refreshMyDocApps, 300);
-      setTimeout(refreshMyDocApps, 900);
-      setTimeout(refreshMyDocApps, 1800);
-    }
-  }, true);
-  window.addEventListener("load", function(){ setTimeout(refreshMyDocApps, 350); setTimeout(refreshMyDocApps, 1100); });
-  setTimeout(refreshMyDocApps, 350);
-})();
-</script>
 <script id="__vasLockDocAppIdObjectId">
 (function(){
   function isHex24(v){
@@ -4024,111 +4069,6 @@ setInterval(syncViews, 2500);
       setTimeout(function(){ if (typeof refreshAll === "function") { try { refreshAll(); } catch (e) {} } }, 900);
     }
   }, false);
-})();
-</script>
-<script id="__vasFixBlankDocSelect">
-(function(){
-  if (window.__vasBlankDocSelectInstalled) return;
-  window.__vasBlankDocSelectInstalled = true;
-  function isHex24(v){
-    return typeof v === "string" && /^[a-f0-9]{24}$/i.test(v.trim());
-  }
-  function getUser(){
-    var u = window.currentUser || {};
-    var id = (u.id || u._id) ? String(u.id || u._id).trim() : "";
-    var email = u.email ? String(u.email).trim().toLowerCase() : "";
-    var name = u.username ? String(u.username).trim().toLowerCase() : "";
-    if (!email || !name) {
-      var txt = (document.body && document.body.innerText) || "";
-      var m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
-      if (m) {
-        if (!name) name = m[1].trim().toLowerCase();
-        if (!email) email = m[3].trim().toLowerCase();
-      }
-    }
-    return { id: id, email: email, name: name };
-  }
-  function isMine(app, u){
-    if (!app || !isHex24(app._id)) return false;
-    var uid = (app.userId && (app.userId._id || app.userId.id)) ? String(app.userId._id || app.userId.id).trim() : (typeof app.userId === "string" ? app.userId.trim() : "");
-    var aEmail = String((app.applicantDetails && app.applicantDetails.email) || (app.userId && app.userId.email) || app.email || "").trim().toLowerCase();
-    var aName = String((app.applicantDetails && app.applicantDetails.fullName) || app.fullName || "").trim().toLowerCase();
-    if (u.id && uid && uid === u.id) return true;
-    if (u.email && aEmail && aEmail === u.email) return true;
-    if (u.name && aName && aName === u.name) return true;
-    return false;
-  }
-  async function ensureDocSelectPopulated(){
-    var sel = document.getElementById("docAppId");
-    if (!sel) return;
-    var apps = Array.isArray(window.cachedApps) ? window.cachedApps : [];
-    if (!apps.length) {
-      try {
-        var r = await fetch("/api/applications?_t=" + Date.now(), { cache: "no-store" });
-        if (r.ok) {
-          var d = await r.json();
-          if (Array.isArray(d)) { apps = d; window.cachedApps = d; }
-        }
-      } catch (e) {}
-    }
-    var u = getUser();
-    var mine = apps.filter(function(a){ return isMine(a, u); });
-    var prev = isHex24(sel.value) ? sel.value : "";
-    if (mine.length > 0) {
-      var html = mine.map(function(a){
-        var label = ((a.applicantDetails && a.applicantDetails.fullName) || u.name || "My Application") + " - " + (a.targetCountry || "") + (a.status ? " (" + a.status + ")" : "");
-        return "<option value=\"" + a._id + "\">" + label + "</option>";
-      }).join("");
-      if (sel.innerHTML !== html) sel.innerHTML = html;
-      if (prev && Array.from(sel.options).some(function(o){ return o.value === prev; })) {
-        sel.value = prev;
-      } else if (sel.options.length > 0) {
-        sel.selectedIndex = 0;
-      }
-    } else if (sel.options.length === 0) {
-      sel.innerHTML = "<option value=\"\">No application under " + (u.email || u.name || "current account") + "</option>";
-    }
-  }
-  setInterval(ensureDocSelectPopulated, 500);
-  setTimeout(ensureDocSelectPopulated, 200);
-})();
-</script>
-<script id="__vasFixUserMenuAndDocSel">
-(function(){
-  if (window.__vasFixUserMenuAndDocSelDone) return;
-  window.__vasFixUserMenuAndDocSelDone = true;
-  var origRender = window.renderUserMenu;
-  if (typeof origRender === "function") {
-    window.renderUserMenu = function(){
-      try { return origRender.apply(this, arguments); } catch (e) {}
-    };
-  }
-  window.addEventListener("error", function(ev){
-    if (ev && ev.message && ev.message.indexOf("renderUserMenu") !== -1) {
-      ev.preventDefault();
-    }
-  });
-  window.addEventListener("unhandledrejection", function(ev){
-    if (ev && ev.reason && String(ev.reason.stack || ev.reason).indexOf("renderUserMenu") !== -1) {
-      ev.preventDefault();
-    }
-  });
-  function syncDocSelectSelection(){
-    var sel = document.getElementById("docAppId");
-    if (!sel || !sel.options || sel.options.length === 0) return;
-    var hasSelected = Array.from(sel.options).some(function(o){ return o.selected && /^[a-f0-9]{24}$/i.test(String(o.value || "").trim()); });
-    if (!hasSelected) {
-      for (var i = 0; i < sel.options.length; i++) {
-        if (/^[a-f0-9]{24}$/i.test(String(sel.options[i].value || "").trim())) {
-          sel.selectedIndex = i;
-          sel.value = sel.options[i].value;
-          break;
-        }
-      }
-    }
-  }
-  setInterval(syncDocSelectSelection, 400);
-  syncDocSelectSelection();
 })();
 </script>
 <script id="__vasCleanDocStable">
@@ -5075,353 +5015,6 @@ setInterval(syncViews, 2500);
   document.addEventListener("change", function(){
     setTimeout(applyEnglishIfNeeded, 50);
   });
-})();
-</script>
-<script id="__vasFixRemainingTwoEn">
-(function(){
-  if (window.__vasFixRemainingTwoEnDone) return;
-  window.__vasFixRemainingTwoEnDone = true;
-
-  const PHRASES = [
-    [/目的地國[家家]s*[/／]s*地區/g, "Destination Country / Region"],
-    [/目的地国[家家]s*[/／]s*地区/g, "Destination Country / Region"],
-    [/學校s*[/／]s*大學s*[/／]s*機構/g, "School / University / Institution"],
-    [/学校s*[/／]s*大学s*[/／]s*机构/g, "School / University / Institution"]
-  ];
-
-  function isEnglish(){
-    const sel = document.getElementById("langSelect") ||
-      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
-    if (!sel) return false;
-    const v = String(sel.value || "").trim().toLowerCase();
-    const t = (sel.selectedOptions && sel.selectedOptions[0])
-      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
-      : "";
-    return v === "en" || v.startsWith("en-") || t.includes("english");
-  }
-
-  function fixTwoLabels(){
-    if (!isEnglish()) return;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-    let n;
-    while ((n = walker.nextNode())) {
-      const p = n.parentElement;
-      if (!p) continue;
-      const tag = p.tagName;
-      if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA") continue;
-      let s = n.nodeValue;
-      if (!s || !s.trim()) continue;
-      let next = s;
-      for (let i = 0; i < PHRASES.length; i++) {
-        next = next.replace(PHRASES[i][0], PHRASES[i][1]);
-      }
-      if (next !== s) n.nodeValue = next;
-    }
-  }
-
-  fixTwoLabels();
-  setInterval(fixTwoLabels, 250);
-  document.addEventListener("change", () => setTimeout(fixTwoLabels, 40));
-})();
-</script>
-<script id="__vasFixCountryBoxTrilingual">
-(function(){
-  if (window.__vasFixCountryBoxTrilingualDone) return;
-  window.__vasFixCountryBoxTrilingualDone = true;
-
-  const PAIRS = [
-    { en: "UK Student Visa Specific Requirements:", tw: "英國學生簽證專屬要求：", cn: "英国学生签证专属要求：" },
-    { en: "14-Digit CAS Number", tw: "14 位數字 CAS 編號", cn: "14 位数字 CAS 编号" },
-    { en: "Meets 28-Day Bank Funds Rule?", tw: "是否符合 28 日銀行存款規定？", cn: "是否符合 28 日银行存款规定？" },
-    { en: "TB Test / ATAS / Language Cert Ref", tw: "肺結核測試 / ATAS / 語言證明編號", cn: "肺结核测试 / ATAS / 语言证明编号" },
-    { en: "Required: Valid passport & Confirmation of Acceptance for Studies (CAS)", tw: "必要文件：有效護照及入學確認書（CAS）", cn: "必要文件：有效护照及入学确认书（CAS）" },
-    { en: "Conditional: Financial proof (28-day rule / sponsor consent), ATAS certificate, TB test, or under-18 parental consent & birth certificate", tw: "視情況提交：資金證明（28 日存款規定／資助人同意書）、ATAS 證書、肺結核檢測，或未滿 18 歲家長同意書及出生證明", cn: "视情况提交：资金证明（28 日存款规定／资助人同意书）、ATAS 证书、肺结核检测，或未满 18 岁家长同意书及出生证明" },
-    { en: "Upload UK Supporting File (CAS / Funds / ATAS / TB / Consent):", tw: "上載英國證明文件（CAS / 資金 / ATAS / 肺結核 / 同意書）：", cn: "上传英国证明文件（CAS / 资金 / ATAS / 肺结核 / 同意书）：" },
-
-    { en: "Singapore Student's Pass Specific Requirements:", tw: "新加坡學生證專屬要求：", cn: "新加坡学生证专属要求：" },
-    { en: "ICA / SOLAR Admission Reference", tw: "ICA / SOLAR 入學申請編號", cn: "ICA / SOLAR 入学申请编号" },
-    { en: "Course Duration (Months)", tw: "課程修讀月數", cn: "课程修读月数" },
-    { en: "Financial Support & Photo (within 3m)", tw: "經濟能力證明及近三個月證件相", cn: "经济能力证明及近三个月证件照" },
-    { en: "Required: Valid passport, approved full-time course offer, and IPA letter / application details", tw: "必要文件：有效護照、認可全日制課程取錄通知及原則性批准信（IPA）／申請資料", cn: "必要文件：有效护照、认可全日制课程录取通知及原则性批准信（IPA）／申请资料" },
-    { en: "Conditional: ICA-compliant photo, medical examination or vaccination record; issuance/entry fees apply", tw: "視情況提交：符合 ICA 規格相片、體檢或疫苗接種紀錄；須另繳簽發／入境費用", cn: "视情况提交：符合 ICA 规格照片、体检或疫苗接种记录；须另缴签发／入境费用" },
-    { en: "Upload SG Supporting File (Offer / IPA / Photo / Medical):", tw: "上載新加坡證明文件（取錄通知 / IPA / 相片 / 體檢）：", cn: "上传新加坡证明文件（录取通知 / IPA / 照片 / 体检）：" },
-
-    { en: "Taiwan Residence & Entry/Exit Permit Specific Requirements:", tw: "台灣居留及入出境許可證專屬要求：", cn: "台湾居留及入出境许可证专属要求：" },
-    { en: "HK Permanent ID Number", tw: "香港永久性居民身份證號碼", cn: "香港永久性居民身份证号码" },
-    { en: "Home Return Permit (if applicable)", tw: "回鄉證號碼（如適用）", cn: "回乡证号码（如适用）" },
-    { en: "Health Check & No Criminal Record", tw: "體檢報告及無犯罪紀錄證明", cn: "体检报告及无犯罪记录证明" },
-    { en: "Required: Valid passport/travel document, admission letter, academic records, and financial proof", tw: "必要文件：有效護照／旅行證件、入學通知書、學歷證明及財力證明", cn: "必要文件：有效护照／旅行证件、入学通知书、学历证明及财力证明" },
-    { en: "Conditional: Health check certificate & route-specific permit/visa docs (HK/Macau online entry permit vs. foreign resident student visa)", tw: "視情況提交：健康檢查證明及對應入境許可／簽證文件（港澳居民網上入台證或外籍生居留簽證）", cn: "视情况提交：健康检查证明及对应入境许可／签证文件（港澳居民网上入台证或外籍生居留签证）" },
-    { en: "Upload TW Supporting File (Admission / Transcript / Permit / Health Check):", tw: "上載台灣證明文件（入學通知 / 成績單 / 入台證 / 體檢）：", cn: "上传台湾证明文件（入学通知 / 成绩单 / 入台证 / 体检）：" }
-  ];
-
-  function norm(s){
-    return String(s || "").replace(/s+/g, " ").replace(/／/g, "/").replace(/（/g, "(").replace(/）/g, ")").trim();
-  }
-
-  const LOOKUP = {};
-  PAIRS.forEach(p => {
-    LOOKUP[norm(p.en)] = p;
-    LOOKUP[norm(p.tw)] = p;
-    LOOKUP[norm(p.cn)] = p;
-  });
-
-  function detectLang(){
-    const sel = document.getElementById("langSelect") ||
-      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
-    const val = sel ? String(sel.value || "").trim().toLowerCase() : "";
-    const txt = (sel && sel.selectedOptions && sel.selectedOptions[0])
-      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
-      : "";
-    const probe = val + " " + txt;
-    if (/zh[-_]?cn|hans|简体|简中/.test(probe)) return "cn";
-    if (/zh[-_]?tw|zh[-_]?hk|hant|繁體|繁体/.test(probe)) return "tw";
-    if (/^en|english/.test(probe)) return "en";
-
-    const bodyTxt = (document.body && document.body.innerText) || "";
-    if (/留学及移民签证申请表|逗留期限计算器/.test(bodyTxt)) return "cn";
-    if (/留學及移民簽證申請表|逗留期限計算器/.test(bodyTxt)) return "tw";
-    return "en";
-  }
-
-  function syncCountrySpecificBox(){
-    const lang = detectLang();
-    const formRoot = document.getElementById("appForm") ||
-      Array.from(document.querySelectorAll("form, div, section")).find(el =>
-        /Visas*/s*Immigrations*Applications*Form|簽證s*/s*移民申請表|签证s*/s*移民申请表/i.test(el.innerText || "")
-      ) || document.body;
-
-    const walker = document.createTreeWalker(formRoot, NodeFilter.SHOW_TEXT, null);
-    let n;
-    while ((n = walker.nextNode())) {
-      const p = n.parentElement;
-      if (!p) continue;
-      const tag = p.tagName;
-      if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA") continue;
-      const raw = n.nodeValue;
-      if (!raw || !raw.trim()) continue;
-      const entry = LOOKUP[norm(raw)];
-      if (entry && entry[lang]) {
-        const lead = (raw.match(/^s*/) || [""])[0];
-        const trail = (raw.match(/s*$/) || [""])[0];
-        const nextVal = lead + entry[lang] + trail;
-        if (n.nodeValue !== nextVal) {
-          n.nodeValue = nextVal;
-        }
-      }
-    }
-  }
-
-  syncCountrySpecificBox();
-  setInterval(syncCountrySpecificBox, 120);
-  document.addEventListener("change", () => {
-    syncCountrySpecificBox();
-    setTimeout(syncCountrySpecificBox, 20);
-    setTimeout(syncCountrySpecificBox, 80);
-  });
-  if (window.MutationObserver) {
-    new MutationObserver(syncCountrySpecificBox).observe(document.body || document.documentElement, { childList: true, subtree: true });
-  }
-})();
-</script>
-<script id="__vasFixSgDetailsClean">
-(function(){
-  if (window.__vasFixSgDetailsCleanDone) return;
-  window.__vasFixSgDetailsCleanDone = true;
-
-  const TARGET = "Required: Valid passport, approved full-time course offer, and IPA letter / application details";
-
-  function normalizeSgDetails(){
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-    let n;
-    while ((n = walker.nextNode())) {
-      const p = n.parentElement;
-      if (!p || p.tagName === "SCRIPT" || p.tagName === "STYLE" || p.tagName === "TEXTAREA") continue;
-      const raw = n.nodeValue;
-      if (!raw) continue;
-      const idx = raw.indexOf("Required: Valid passport, approved full-time course offer, and IPA letter / application detail");
-      if (idx !== -1) {
-        const prefix = raw.slice(0, idx);
-        const afterPrefix = raw.slice(idx + TARGET.length);
-        const restTrimmed = afterPrefix.replace(/^s+/, "");
-        const nextVal = prefix + TARGET + restTrimmed;
-        if (n.nodeValue !== nextVal) {
-          n.nodeValue = nextVal;
-        }
-      }
-    }
-  }
-
-  normalizeSgDetails();
-  setInterval(normalizeSgDetails, 120);
-  if (window.MutationObserver) {
-    new MutationObserver(normalizeSgDetails).observe(document.body || document.documentElement, { childList: true, subtree: true, characterData: true });
-  }
-})();
-</script>
-<script id="__vasFixUploadBtnTrilingual">
-(function(){
-  if (window.__vasFixUploadBtnTrilingualDone) return;
-  window.__vasFixUploadBtnTrilingualDone = true;
-
-  const LABELS = {
-    en: "Upload / Re-upload File",
-    tw: "上傳 / 重新上傳檔案",
-    cn: "上传 / 重新上传文件"
-  };
-
-  function detectLang(){
-    const sel = document.getElementById("langSelect") ||
-      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
-    const val = sel ? String(sel.value || "").trim().toLowerCase() : "";
-    const txt = (sel && sel.selectedOptions && sel.selectedOptions[0])
-      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
-      : "";
-    const probe = val + " " + txt;
-    if (/zh[-_]?cn|hans|简体|简中/.test(probe)) return "cn";
-    if (/zh[-_]?tw|zh[-_]?hk|hant|繁體|繁体/.test(probe)) return "tw";
-    if (/^en|english/.test(probe)) return "en";
-
-    const bodyTxt = (document.body && document.body.innerText) || "";
-    if (/逗留期限计算器/.test(bodyTxt)) return "cn";
-    if (/逗留期限計算器/.test(bodyTxt)) return "tw";
-    return "en";
-  }
-
-  function syncUploadBtnText(){
-    const lang = detectLang();
-    const target = LABELS[lang] || LABELS.en;
-    const btns = Array.from(document.querySelectorAll("button, input[type='button'], input[type='submit']"));
-    btns.forEach(btn => {
-      const raw = btn.tagName === "INPUT" ? (btn.value || "") : (btn.textContent || "");
-      const normalized = raw.replace(/s+/g, " ").replace(/／/g, "/").trim();
-      if (
-        normalized === "上傳 / 重新上傳檔案" ||
-        normalized === "上傳/重新上傳檔案" ||
-        normalized === "上传 / 重新上传文件" ||
-        normalized === "上传/重新上传文件" ||
-        normalized === "Upload / Re-upload File" ||
-        normalized === "Upload/Re-upload File"
-      ) {
-        if (btn.tagName === "INPUT") {
-          if (btn.value !== target) btn.value = target;
-        } else if (btn.textContent.trim() !== target) {
-          btn.textContent = target;
-        }
-      }
-    });
-  }
-
-  syncUploadBtnText();
-  setInterval(syncUploadBtnText, 200);
-  document.addEventListener("change", () => setTimeout(syncUploadBtnText, 40));
-  if (window.MutationObserver) {
-    new MutationObserver(syncUploadBtnText).observe(document.body || document.documentElement, { childList: true, subtree: true });
-  }
-})();
-</script>
-<script id="__vasFixFileInputTrilingual">
-(function(){
-  if (window.__vasFixFileInputTrilingualDone) return;
-  window.__vasFixFileInputTrilingualDone = true;
-
-  const TEXTS = {
-    en: {
-      choose: "Choose File",
-      none: "No file chosen",
-      multi: (n) => n + " files chosen"
-    },
-    tw: {
-      choose: "選擇檔案",
-      none: "未選擇任何檔案",
-      multi: (n) => "已選擇 " + n + " 個檔案"
-    },
-    cn: {
-      choose: "选择文件",
-      none: "未选择任何文件",
-      multi: (n) => "已选择 " + n + " 个文件"
-    }
-  };
-
-  function detectLang(){
-    const sel = document.getElementById("langSelect") ||
-      Array.from(document.querySelectorAll("select")).find(s => /繁體|简体|English/i.test(s.textContent || ""));
-    const val = sel ? String(sel.value || "").trim().toLowerCase() : "";
-    const txt = (sel && sel.selectedOptions && sel.selectedOptions[0])
-      ? String(sel.selectedOptions[0].textContent || "").trim().toLowerCase()
-      : "";
-    const probe = val + " " + txt;
-    if (/zh[-_]?cn|hans|简体|简中/.test(probe)) return "cn";
-    if (/zh[-_]?tw|zh[-_]?hk|hant|繁體|繁体/.test(probe)) return "tw";
-    if (/^en|english/.test(probe)) return "en";
-
-    const bodyTxt = (document.body && document.body.innerText) || "";
-    if (/逗留期限计算器/.test(bodyTxt)) return "cn";
-    if (/逗留期限計算器/.test(bodyTxt)) return "tw";
-    return "en";
-  }
-
-  function getStatusText(input, lang){
-    const t = TEXTS[lang] || TEXTS.en;
-    const files = input.files;
-    if (!files || files.length === 0) return t.none;
-    if (files.length === 1) return files[0].name;
-    return t.multi(files.length);
-  }
-
-  function enhanceFileInputs(){
-    const lang = detectLang();
-    const t = TEXTS[lang] || TEXTS.en;
-    const inputs = Array.from(document.querySelectorAll("input[type='file']"));
-
-    inputs.forEach((inp, idx) => {
-      if (inp.dataset.vasCustomFileWrapped === "1") {
-        const wrap = inp.nextElementSibling;
-        if (wrap && wrap.classList && wrap.classList.contains("vas-custom-file-ui")) {
-          const btn = wrap.querySelector(".vas-custom-file-btn");
-          const label = wrap.querySelector(".vas-custom-file-label");
-          if (btn && btn.textContent !== t.choose) btn.textContent = t.choose;
-          const st = getStatusText(inp, lang);
-          if (label && label.textContent !== st) label.textContent = st;
-        }
-        return;
-      }
-
-      inp.dataset.vasCustomFileWrapped = "1";
-      inp.style.display = "none";
-
-      const ui = document.createElement("span");
-      ui.className = "vas-custom-file-ui";
-      ui.style.cssText = "display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;vertical-align:middle;";
-
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "vas-custom-file-btn";
-      btn.textContent = t.choose;
-      btn.style.cssText = "padding:4px 10px;border:1px solid #9ca3af;border-radius:4px;background:#f3f4f6;color:#111827;font-size:13px;cursor:pointer;";
-
-      const label = document.createElement("span");
-      label.className = "vas-custom-file-label";
-      label.textContent = getStatusText(inp, lang);
-      label.style.cssText = "font-size:13px;color:#374151;";
-
-      btn.addEventListener("click", () => inp.click());
-      inp.addEventListener("change", () => {
-        label.textContent = getStatusText(inp, detectLang());
-      });
-
-      ui.appendChild(btn);
-      ui.appendChild(label);
-      inp.insertAdjacentElement("afterend", ui);
-    });
-  }
-
-  enhanceFileInputs();
-  setInterval(enhanceFileInputs, 250);
-  document.addEventListener("change", () => setTimeout(enhanceFileInputs, 40));
-  if (window.MutationObserver) {
-    new MutationObserver(enhanceFileInputs).observe(document.body || document.documentElement, { childList: true, subtree: true });
-  }
 })();
 </script>
 </body>
