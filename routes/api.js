@@ -261,15 +261,17 @@ router.get('/documents', async (req, res) => {
 router.post('/documents', async (req, res) => {
   try {
     const b = req.body || {};
-    const applicationId = b.applicationId || b.appId || b.application;
-    const documentType = b.documentType || b.docType || 'Passport';
+    const rawAppId = String(b.applicationId || b.appId || b.application || '').trim();
+    const documentType = String(b.documentType || b.docType || b.type || 'Passport').trim();
     let filePath = b.filePath || b.fileUrl || '';
-    const fileName = b.fileName || ('doc_' + Date.now() + '.png');
+    const fileName = String(b.fileName || ('doc_' + Date.now() + '.png')).trim();
+
+    fs.mkdirSync('public/uploads', { recursive: true });
 
     if (b.fileData && typeof b.fileData === 'string' && b.fileData.startsWith('data:')) {
       const match = b.fileData.match(/^data:([^;]+);base64,(.+)$/);
       if (match) {
-        const ext = match[1].includes('pdf') ? 'pdf' : (match[1].split('/')[1] || 'png');
+        const ext = match[1].includes('pdf') ? 'pdf' : ((match[1].split('/')[1] || 'png').replace(/[^a-zA-Z0-9]/g, '') || 'png');
         const savedName = 'upload_' + Date.now() + '.' + ext;
         fs.writeFileSync('public/uploads/' + savedName, Buffer.from(match[2], 'base64'));
         filePath = '/uploads/' + savedName;
@@ -278,18 +280,43 @@ router.post('/documents', async (req, res) => {
     if (!filePath) {
       filePath = '/uploads/' + fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
     }
-    if (!applicationId) {
+    if (!rawAppId) {
       return res.status(400).json({ error: 'applicationId is required' });
     }
 
-    const appDoc = await Application.findById(applicationId);
-    const doc = await Document.create({ applicationId: application._id, userId: user._id, documentType: upDocType, docType: upDocType, type: upDocType, filePath: savedPath, fileUrl: savedPath, url: savedPath, fileName: upFileName, uploadStatus: "Uploaded", verificationStatus: "Pending" });
+    let appDoc = null;
+    if (/^[a-f0-9]{24}$/i.test(rawAppId)) {
+      appDoc = await Application.findById(rawAppId);
+    } else if (rawAppId.includes('@')) {
+      const targetEmail = rawAppId.toLowerCase();
+      const allApps = await Application.find({}).sort({ createdAt: -1 });
+      appDoc = allApps.find(function(a) {
+        const e1 = a && a.applicantDetails && a.applicantDetails.email ? String(a.applicantDetails.email).toLowerCase() : '';
+        const e2 = a && a.email ? String(a.email).toLowerCase() : '';
+        return e1 === targetEmail || e2 === targetEmail;
+      }) || null;
+    } else {
+      return res.status(400).json({ error: 'Invalid applicationId format' });
+    }
+
+    if (!appDoc) {
+      return res.status(404).json({ error: 'Application not found for document upload' });
+    }
+
+    const docPayload = {
+      applicationId: appDoc._id,
+      documentType,
+      filePath,
+      uploadStatus: 'Uploaded'
+    };
+    if (b.feedback) docPayload.feedback = String(b.feedback);
+
+    const doc = await Document.create(docPayload);
     res.status(201).json({ document: doc });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
-
 router.patch('/documents/:id/status', async (req, res) => {
   try {
     const body = req.body || {};

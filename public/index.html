@@ -3610,5 +3610,392 @@ setInterval(syncViews, 2500);
   ensureUploadSlot();
 })();
 </script>
+<script id="__vasDocAppStable">
+(function(){
+  function isHex24(v){
+    return typeof v === "string" && /^[a-f0-9]{24}$/i.test(v.trim());
+  }
+  function getUser(){
+    var u = window.currentUser || null;
+    var id = (u && (u.id || u._id)) ? String(u.id || u._id).trim() : "";
+    var email = (u && u.email) ? String(u.email).trim().toLowerCase() : "";
+    var name = (u && u.username) ? String(u.username).trim().toLowerCase() : "";
+    if (!email || !name) {
+      var txt = (document.body && document.body.innerText) || "";
+      var m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+      if (m) {
+        if (!name) name = m[1].trim().toLowerCase();
+        if (!email) email = m[3].trim().toLowerCase();
+      }
+    }
+    return { id: id, email: email, name: name };
+  }
+  function isOwnApp(app, u){
+    if (!app || !isHex24(app._id)) return false;
+    var uid = (app.userId && (app.userId._id || app.userId.id)) ? String(app.userId._id || app.userId.id).trim() : (typeof app.userId === "string" ? app.userId.trim() : "");
+    var aEmail = String((app.applicantDetails && app.applicantDetails.email) || (app.userId && app.userId.email) || app.email || "").trim().toLowerCase();
+    var aName = String((app.applicantDetails && app.applicantDetails.fullName) || app.fullName || "").trim().toLowerCase();
+    if (u.id && uid && uid === u.id) return true;
+    if (u.email && aEmail && aEmail === u.email) return true;
+    if (u.name && aName && aName === u.name) return true;
+    return false;
+  }
+  async function syncStrictMine(){
+    var sel = document.getElementById("docAppId");
+    if (!sel) return;
+    var apps = [];
+    if (Array.isArray(window.cachedApps) && window.cachedApps.length) {
+      apps = window.cachedApps;
+    } else {
+      try {
+        var r = await fetch("/api/applications");
+        if (r.ok) {
+          var d = await r.json();
+          if (Array.isArray(d)) { apps = d; window.cachedApps = d; }
+        }
+      } catch (e) {}
+    }
+    var u = getUser();
+    var mine = apps.filter(function(a){ return isOwnApp(a, u); });
+    var prev = isHex24(sel.value) ? sel.value : "";
+    var nextHtml = "";
+    if (mine.length > 0) {
+      nextHtml = mine.map(function(a){
+        var label = ((a.applicantDetails && a.applicantDetails.fullName) || u.name || "My Application") + " - " + (a.targetCountry || "") + (a.status ? " (" + a.status + ")" : "");
+        return "<option value=\"" + a._id + "\">" + label + "</option>";
+      }).join("");
+    } else {
+      nextHtml = "<option value=\"\">" + (u.email ? ("No application under " + u.email) : "-- No application --") + "</option>";
+    }
+    if (sel.innerHTML !== nextHtml) {
+      sel.innerHTML = nextHtml;
+    }
+    if (prev && Array.from(sel.options).some(function(o){ return o.value === prev; })) {
+      sel.value = prev;
+    } else if (sel.options.length > 0 && isHex24(sel.options[0].value)) {
+      sel.selectedIndex = 0;
+    }
+  }
+  var docForm = document.getElementById("docForm");
+  if (docForm && !docForm.dataset.vasStrictBound) {
+    docForm.dataset.vasStrictBound = "1";
+    docForm.addEventListener("submit", function(ev){
+      var sel = document.getElementById("docAppId");
+      if (!sel || !isHex24(sel.value)) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        alert("Please select a valid application belonging to your account before uploading.");
+      }
+    }, true);
+  }
+  window.addEventListener("load", function(){ setTimeout(syncStrictMine, 250); setTimeout(syncStrictMine, 900); });
+  setTimeout(syncStrictMine, 250);
+})();
+</script>
+<script id="__vasFixLoginDocApps">
+(function(){
+  function isHex24(v){
+    return typeof v === "string" && /^[a-f0-9]{24}$/i.test(v.trim());
+  }
+  function getCurrentUser(){
+    var u = window.currentUser || {};
+    var id = (u.id || u._id) ? String(u.id || u._id).trim() : "";
+    var email = u.email ? String(u.email).trim().toLowerCase() : "";
+    var username = u.username ? String(u.username).trim().toLowerCase() : "";
+    if (!email || !username || !id) {
+      var txt = (document.body && document.body.innerText) || "";
+      var m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+      if (m) {
+        if (!username) username = m[1].trim().toLowerCase();
+        if (!email) email = m[3].trim().toLowerCase();
+      }
+    }
+    return { id: id, email: email, username: username };
+  }
+  function matchesUser(app, u){
+    if (!app || !isHex24(app._id)) return false;
+    var uid = (app.userId && (app.userId._id || app.userId.id)) ? String(app.userId._id || app.userId.id).trim() : (typeof app.userId === "string" ? app.userId.trim() : "");
+    var aEmail = String((app.applicantDetails && app.applicantDetails.email) || (app.userId && app.userId.email) || app.email || "").trim().toLowerCase();
+    var aName = String((app.applicantDetails && app.applicantDetails.fullName) || app.fullName || "").trim().toLowerCase();
+    if (u.id && uid && uid === u.id) return true;
+    if (u.email && aEmail && aEmail === u.email) return true;
+    if (u.username && aName && aName === u.username) return true;
+    return false;
+  }
+  async function refreshMyDocApps(){
+    var sel = document.getElementById("docAppId");
+    if (!sel) return;
+    var u = getCurrentUser();
+    if (!u.email && !u.username && !u.id) return;
+    var apps = [];
+    try {
+      var r = await fetch("/api/applications?_t=" + Date.now(), { cache: "no-store" });
+      if (r.ok) {
+        var d = await r.json();
+        if (Array.isArray(d)) { apps = d; window.cachedApps = d; }
+      }
+    } catch (e) {}
+    if (!apps.length && Array.isArray(window.cachedApps)) apps = window.cachedApps;
+    var mine = apps.filter(function(a){ return matchesUser(a, u); });
+    var prev = isHex24(sel.value) ? sel.value : "";
+    if (mine.length > 0) {
+      sel.innerHTML = mine.map(function(a){
+        var label = ((a.applicantDetails && a.applicantDetails.fullName) || u.username || "My Application") + " - " + (a.targetCountry || "") + (a.status ? " (" + a.status + ")" : "");
+        return "<option value=\"" + a._id + "\">" + label + "</option>";
+      }).join("");
+      if (prev && Array.from(sel.options).some(function(o){ return o.value === prev; })) {
+        sel.value = prev;
+      } else if (sel.options.length > 0) {
+        sel.selectedIndex = 0;
+      }
+    } else {
+      sel.innerHTML = "<option value=\"\">No application under " + (u.email || u.username || "current account") + "</option>";
+    }
+  }
+  document.addEventListener("click", function(e){
+    var btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (btn && /login/i.test(btn.textContent || "")) {
+      setTimeout(refreshMyDocApps, 300);
+      setTimeout(refreshMyDocApps, 900);
+      setTimeout(refreshMyDocApps, 1800);
+    }
+  }, true);
+  window.addEventListener("load", function(){ setTimeout(refreshMyDocApps, 350); setTimeout(refreshMyDocApps, 1100); });
+  setTimeout(refreshMyDocApps, 350);
+})();
+</script>
+<script id="__vasLockDocAppIdObjectId">
+(function(){
+  function isHex24(v){
+    return typeof v === "string" && /^[a-f0-9]{24}$/i.test(v.trim());
+  }
+  function getUser(){
+    var u = window.currentUser || {};
+    var id = (u.id || u._id) ? String(u.id || u._id).trim() : "";
+    var email = u.email ? String(u.email).trim().toLowerCase() : "";
+    var name = u.username ? String(u.username).trim().toLowerCase() : "";
+    if (!email || !name) {
+      var txt = (document.body && document.body.innerText) || "";
+      var m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+      if (m) {
+        if (!name) name = m[1].trim().toLowerCase();
+        if (!email) email = m[3].trim().toLowerCase();
+      }
+    }
+    return { id: id, email: email, name: name };
+  }
+  function isMine(app, u){
+    if (!app || !isHex24(app._id)) return false;
+    var uid = (app.userId && (app.userId._id || app.userId.id)) ? String(app.userId._id || app.userId.id).trim() : (typeof app.userId === "string" ? app.userId.trim() : "");
+    var aEmail = String((app.applicantDetails && app.applicantDetails.email) || (app.userId && app.userId.email) || app.email || "").trim().toLowerCase();
+    var aName = String((app.applicantDetails && app.applicantDetails.fullName) || app.fullName || "").trim().toLowerCase();
+    if (u.id && uid && uid === u.id) return true;
+    if (u.email && aEmail && aEmail === u.email) return true;
+    if (u.name && aName && aName === u.name) return true;
+    return false;
+  }
+  function resolveValidAppId(){
+    var sel = document.getElementById("docAppId");
+    if (sel && isHex24(sel.value)) return sel.value.trim();
+    var apps = Array.isArray(window.cachedApps) ? window.cachedApps : [];
+    var u = getUser();
+    var mine = apps.filter(function(a){ return isMine(a, u); });
+    if (mine.length > 0 && isHex24(mine[0]._id)) return mine[0]._id.trim();
+    if (sel && sel.options) {
+      for (var i = 0; i < sel.options.length; i++) {
+        if (isHex24(sel.options[i].value)) return sel.options[i].value.trim();
+      }
+    }
+    return "";
+  }
+  function guardSelectAndFilter(){
+    var sel = document.getElementById("docAppId");
+    if (!sel) return;
+    if (!sel.dataset.vasValueGuarded) {
+      sel.dataset.vasValueGuarded = "1";
+      var desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+      if (desc && desc.get && desc.set) {
+        Object.defineProperty(sel, "value", {
+          configurable: true,
+          get: function(){ return desc.get.call(sel); },
+          set: function(val){
+            if (typeof val === "string" && (val.indexOf("@") !== -1 || (!isHex24(val) && val !== ""))) {
+              var fallback = resolveValidAppId();
+              return desc.set.call(sel, fallback);
+            }
+            return desc.set.call(sel, val);
+          }
+        });
+      }
+    }
+    var apps = Array.isArray(window.cachedApps) ? window.cachedApps : [];
+    var u = getUser();
+    if (apps.length > 0 && (u.id || u.email || u.name)) {
+      var mine = apps.filter(function(a){ return isMine(a, u); });
+      if (mine.length > 0) {
+        var prev = isHex24(sel.value) ? sel.value : "";
+        var html = mine.map(function(a){
+          var label = ((a.applicantDetails && a.applicantDetails.fullName) || u.username || "My Application") + " - " + (a.targetCountry || "") + (a.status ? " (" + a.status + ")" : "");
+          return "<option value=\"" + a._id + "\">" + label + "</option>";
+        }).join("");
+        if (sel.innerHTML !== html) sel.innerHTML = html;
+        if (prev && Array.from(sel.options).some(function(o){ return o.value === prev; })) {
+          sel.value = prev;
+        } else if (sel.options.length > 0) {
+          sel.selectedIndex = 0;
+        }
+      }
+    }
+  }
+  if (!window.__vasFormDataAppIdPatched && typeof FormData !== "undefined") {
+    window.__vasFormDataAppIdPatched = true;
+    var origAppend = FormData.prototype.append;
+    FormData.prototype.append = function(key, val, filename){
+      if (key === "applicationId" && (!isHex24(String(val || "")))) {
+        var fixed = resolveValidAppId();
+        if (fixed) val = fixed;
+      }
+      return filename !== undefined ? origAppend.call(this, key, val, filename) : origAppend.call(this, key, val);
+    };
+  }
+  var form = document.getElementById("docForm");
+  if (form && !form.dataset.vasLockSubmit) {
+    form.dataset.vasLockSubmit = "1";
+    form.addEventListener("submit", function(){
+      guardSelectAndFilter();
+      var sel = document.getElementById("docAppId");
+      var valid = resolveValidAppId();
+      if (sel && valid) sel.value = valid;
+    }, true);
+  }
+  setInterval(guardSelectAndFilter, 500);
+  guardSelectAndFilter();
+})();
+</script>
+<script id="__vasInterceptDocFetch">
+(function(){
+  if (window.__vasInterceptDocFetchDone) return;
+  window.__vasInterceptDocFetchDone = true;
+  function isHex24(v){
+    return typeof v === "string" && /^[a-f0-9]{24}$/i.test(v.trim());
+  }
+  function findValidId(){
+    var sel = document.getElementById("docAppId");
+    if (sel && isHex24(sel.value)) return sel.value.trim();
+    if (sel && sel.options) {
+      for (var i = 0; i < sel.options.length; i++) {
+        if (isHex24(sel.options[i].value)) return sel.options[i].value.trim();
+      }
+    }
+    var apps = Array.isArray(window.cachedApps) ? window.cachedApps : [];
+    var u = window.currentUser || {};
+    var uid = (u.id || u._id) ? String(u.id || u._id).trim() : "";
+    var email = (u.email || "").trim().toLowerCase();
+    for (var j = 0; j < apps.length; j++) {
+      var a = apps[j];
+      if (!a || !isHex24(a._id)) continue;
+      var aUid = (a.userId && (a.userId._id || a.userId.id)) ? String(a.userId._id || a.userId.id).trim() : (typeof a.userId === "string" ? a.userId.trim() : "");
+      var aEmail = String((a.applicantDetails && a.applicantDetails.email) || (a.userId && a.userId.email) || a.email || "").trim().toLowerCase();
+      if ((uid && aUid === uid) || (email && aEmail === email)) return a._id.trim();
+    }
+    return "";
+  }
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init){
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    if (url.indexOf("/api/documents") !== -1 && init && init.body instanceof FormData) {
+      var sentId = String(init.body.get("applicationId") || "").trim();
+      var validId = findValidId();
+      console.log("[VAS DOC DEBUG] sent applicationId =", sentId, "| resolved validId =", validId);
+      if (!isHex24(sentId)) {
+        if (isHex24(validId)) {
+          init.body.set("applicationId", validId);
+          var sel = document.getElementById("docAppId");
+          if (sel) sel.value = validId;
+        } else {
+          alert("Blocked upload: applicationId was '" + sentId + "' instead of a 24-char ObjectId.");
+          return Promise.reject(new Error("Invalid applicationId"));
+        }
+      }
+    }
+    return origFetch(input, init);
+  };
+})();
+</script>
+<script id="__vasOnlyMyDocApps">
+(function(){
+  function isHex24(v){
+    return typeof v === "string" && /^[a-f0-9]{24}$/i.test(v.trim());
+  }
+  function getUser(){
+    var u = window.currentUser || {};
+    var id = (u.id || u._id) ? String(u.id || u._id).trim() : "";
+    var email = u.email ? String(u.email).trim().toLowerCase() : "";
+    var name = u.username ? String(u.username).trim().toLowerCase() : "";
+    if (!email || !name) {
+      var txt = (document.body && document.body.innerText) || "";
+      var m = txt.match(/Logged in as\s+([^\s(]+)\s*\(([^)]+)\)\s*[—-]\s*([^\s\n]+)/i);
+      if (m) {
+        if (!name) name = m[1].trim().toLowerCase();
+        if (!email) email = m[3].trim().toLowerCase();
+      }
+    }
+    return { id: id, email: email, name: name };
+  }
+  function isOwn(app, u){
+    if (!app || !isHex24(app._id)) return false;
+    var uid = (app.userId && (app.userId._id || app.userId.id)) ? String(app.userId._id || app.userId.id).trim() : (typeof app.userId === "string" ? app.userId.trim() : "");
+    var aEmail = String((app.applicantDetails && app.applicantDetails.email) || (app.userId && app.userId.email) || app.email || "").trim().toLowerCase();
+    var aName = String((app.applicantDetails && app.applicantDetails.fullName) || app.fullName || "").trim().toLowerCase();
+    if (u.id && uid && uid === u.id) return true;
+    if (u.email && aEmail && aEmail === u.email) return true;
+    if (u.name && aName && aName === u.name) return true;
+    return false;
+  }
+  function applyMineOnly(){
+    var sel = document.getElementById("docAppId");
+    if (!sel) return;
+    var u = getUser();
+    var apps = Array.isArray(window.cachedApps) ? window.cachedApps : [];
+    var mine = apps.filter(function(a){ return isOwn(a, u); });
+    var prev = isHex24(sel.value) ? sel.value : "";
+    var html = "";
+    if (mine.length > 0) {
+      html = mine.map(function(a){
+        var label = ((a.applicantDetails && a.applicantDetails.fullName) || u.name || "My Application") + " - " + (a.targetCountry || "") + (a.status ? " (" + a.status + ")" : "");
+        return "<option value=\"" + a._id + "\">" + label + "</option>";
+      }).join("");
+    } else {
+      html = "<option value=\"\">No application under " + (u.email || u.name || "current account") + "</option>";
+    }
+    if (sel.innerHTML !== html) {
+      sel.innerHTML = html;
+    }
+    if (prev && Array.from(sel.options).some(function(o){ return o.value === prev; })) {
+      sel.value = prev;
+    } else if (sel.options.length > 0 && isHex24(sel.options[0].value)) {
+      sel.selectedIndex = 0;
+    }
+  }
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init){
+    return origFetch(input, init).then(function(res){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      if (url.indexOf("/api/applications") !== -1) {
+        res.clone().json().then(function(data){
+          if (Array.isArray(data)) {
+            window.cachedApps = data;
+            setTimeout(applyMineOnly, 30);
+            setTimeout(applyMineOnly, 200);
+          }
+        }).catch(function(){});
+      }
+      return res;
+    });
+  };
+  setInterval(applyMineOnly, 400);
+  applyMineOnly();
+})();
+</script>
 </body>
 </html>
