@@ -5691,5 +5691,174 @@ setInterval(syncViews, 2500);
   }, true);
 })();
 </script>
+<script id="__vasAdminDashboardI18nV2">
+(function(){
+  if (window.__vasAdminDashboardI18nV2Done) return;
+  window.__vasAdminDashboardI18nV2Done = true;
+
+  var DICT = {
+    en: {
+      title: "Immigration Officer / Admin Review Dashboard",
+      signedPrefix: "Signed in as ",
+      allApps: "All Applications",
+      pendingOpt: "Unapproved / Pending",
+      approvedOpt: "Approved",
+      rejectedOpt: "Rejected",
+      refresh: "Refresh",
+      total: "Total:",
+      pending: "Unapproved / Pending:",
+      approved: "Approved:",
+      noApps: "No applications found.",
+      loading: "Loading applications...",
+      docsTitle: "Uploaded Documents",
+      closeBtn: "Close"
+    },
+    "zh-hk": {
+      title: "入境處人員 / 管理員審核儀表板",
+      signedPrefix: "目前已登入為 ",
+      allApps: "全部申請",
+      pendingOpt: "待批核 / 處理中",
+      approvedOpt: "已批核",
+      rejectedOpt: "已拒絕",
+      refresh: "重新整理",
+      total: "總數：",
+      pending: "待批核 / 處理中：",
+      approved: "已批核：",
+      noApps: "暫無申請紀錄。",
+      loading: "正在載入申請紀錄...",
+      docsTitle: "已上載證明文件",
+      closeBtn: "關閉"
+    },
+    "zh-cn": {
+      title: "入境处人员 / 管理员审核仪表板",
+      signedPrefix: "当前已登录为 ",
+      allApps: "全部申请",
+      pendingOpt: "待批核 / 处理中",
+      approvedOpt: "已批核",
+      rejectedOpt: "已拒绝",
+      refresh: "刷新",
+      total: "总数：",
+      pending: "待批核 / 处理中：",
+      approved: "已批核：",
+      noApps: "暂无申请记录。",
+      loading: "正在加载申请记录...",
+      docsTitle: "已上传证明文件",
+      closeBtn: "关闭"
+    }
+  };
+
+  function detectLang(){
+    var g = (typeof currentLang !== "undefined" && currentLang) || window.currentLang || localStorage.getItem("vas_lang") || localStorage.getItem("lang") || "";
+    var gs = String(g).toLowerCase();
+    if (/简|简体|simplified|zh-cn|cn/.test(gs)) return "zh-cn";
+    if (/繁|繁体|traditional|zh-hk|zh-tw|hk|tw/.test(gs)) return "zh-hk";
+    if (/^en/.test(gs)) return "en";
+
+    var sel = document.querySelector("select[id*=\"lang\" i], select[name*=\"lang\" i], #languageSelect, #langSelect");
+    if (sel) {
+      var v = ((sel.value || "") + " " + ((sel.options && sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].textContent) || "")).toLowerCase();
+      if (/简|简体|simplified|zh-cn|cn/.test(v)) return "zh-cn";
+      if (/繁|繁体|traditional|zh-hk|zh-tw|hk|tw/.test(v)) return "zh-hk";
+      if (/en|english/.test(v)) return "en";
+    }
+
+    var topTxt = ((document.querySelector("header, nav, .topbar, .navbar") || document.body).innerText || "").slice(0, 600);
+    if (/简体中文/.test(topTxt) && !/繁體中文/.test(topTxt)) return "zh-cn";
+    if (/繁體中文/.test(topTxt) && !/简体中文/.test(topTxt)) return "zh-hk";
+    return "en";
+  }
+
+  function findAdminRoot(){
+    var byId = document.getElementById("vas-admin-portal");
+    if (byId) return byId;
+    var listEl = document.getElementById("admin-app-list");
+    if (listEl) {
+      var p = listEl.parentElement;
+      while (p && p !== document.body) {
+        if (p.querySelector("#admin-stats") || /Review Dashboard|審核儀表板|审核仪表板/i.test(p.textContent || "")) return p;
+        p = p.parentElement;
+      }
+    }
+    return null;
+  }
+
+  function applyLangToAdmin(){
+    var root = findAdminRoot();
+    if (!root) return;
+    var d = DICT[detectLang()] || DICT.en;
+
+    var h2 = root.querySelector("h2");
+    if (h2) h2.textContent = d.title;
+
+    var small = root.querySelector("small");
+    if (small) {
+      var st = (small.textContent || "").trim();
+      var m = st.match(/^(?:Signed in as |目前已登入為 |当前已登录为 )(.+)$/i);
+      if (m) small.textContent = d.signedPrefix + m[1];
+    }
+
+    var refreshBtn = document.getElementById("admin-refresh-btn");
+    if (refreshBtn) refreshBtn.textContent = d.refresh;
+
+    var filterSel = document.getElementById("admin-status-filter");
+    if (filterSel && filterSel.options && filterSel.options.length >= 4) {
+      filterSel.options[0].textContent = d.allApps;
+      filterSel.options[1].textContent = d.pendingOpt;
+      filterSel.options[2].textContent = d.approvedOpt;
+      filterSel.options[3].textContent = d.rejectedOpt;
+    }
+
+    var statsEl = document.getElementById("admin-stats");
+    if (statsEl) {
+      var spans = statsEl.querySelectorAll("span");
+      if (spans[0]) { var w0 = spans[0].firstChild; if (w0 && w0.nodeType === 3) w0.nodeValue = d.total + " "; }
+      if (spans[1]) { var w1 = spans[1].firstChild; if (w1 && w1.nodeType === 3) w1.nodeValue = d.pending + " "; }
+      if (spans[2]) { var w2 = spans[2].firstChild; if (w2 && w2.nodeType === 3) w2.nodeValue = d.approved + " "; }
+    }
+
+    var listEl = document.getElementById("admin-app-list");
+    if (listEl) {
+      var lt = (listEl.textContent || "").trim();
+      if (/^No applications found\.?$|^暫無申請紀錄。?$|^暂无申请记录。?$/i.test(lt)) {
+        var pEl = listEl.querySelector("p");
+        if (pEl) pEl.textContent = d.noApps;
+        else listEl.textContent = d.noApps;
+      } else if (/^Loading applications\.\.\.$|^正在載入申請紀錄\.\.\.$|^正在加载申请记录\.\.\.$/i.test(lt)) {
+        listEl.textContent = d.loading;
+      }
+    }
+
+    var docModal = document.getElementById("admin-doc-modal");
+    if (docModal) {
+      var mh3 = docModal.querySelector("h3");
+      if (mh3) mh3.textContent = d.docsTitle;
+      var closeBtn = document.getElementById("close-doc-modal");
+      if (closeBtn) closeBtn.textContent = d.closeBtn;
+    }
+  }
+
+  if (document.body && window.MutationObserver) {
+    var pendingTimer = null;
+    new MutationObserver(function(){
+      if (pendingTimer) return;
+      pendingTimer = setTimeout(function(){
+        pendingTimer = null;
+        applyLangToAdmin();
+      }, 30);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  document.addEventListener("click", function(){
+    setTimeout(applyLangToAdmin, 30);
+    setTimeout(applyLangToAdmin, 150);
+  }, true);
+  document.addEventListener("change", function(){
+    setTimeout(applyLangToAdmin, 30);
+    setTimeout(applyLangToAdmin, 150);
+  }, true);
+  setInterval(applyLangToAdmin, 300);
+  applyLangToAdmin();
+})();
+</script>
 </body>
 </html>
