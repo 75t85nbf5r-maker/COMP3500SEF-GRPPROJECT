@@ -629,6 +629,12 @@ body.vas-is-admin [id*="completed-cases"] {
   display: none !important;
 }
 </style>
+<style id="__vasHideTopRingCss">
+[data-vas-hide-ring="1"],
+.vas-hide-top-ring {
+  display: none !important;
+}
+</style>
 </head>
 <body>
 <header class="navbar">
@@ -5858,6 +5864,46 @@ setInterval(syncViews, 2500);
   }, true);
   setInterval(applyLangToAdmin, 300);
   applyLangToAdmin();
+})();
+</script>
+<script id="__vasHideTopRingJs">
+(function(){
+  if (window.__vasHideTopRingDone) return;
+  window.__vasHideTopRingDone = true;
+
+  function hideTopRing(){
+    var header = document.querySelector("header, nav, .topbar, .navbar") || document.body;
+    if (!header) return;
+    var hRect = header.getBoundingClientRect();
+    var items = Array.prototype.slice.call(header.querySelectorAll("button, a, [role=\"button\"], span, div"));
+    items.forEach(function(el){
+      if (el === header || el.contains(document.querySelector("select"))) return;
+      var r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.width > 90 || r.height > 90) return;
+      if (r.top > hRect.bottom + 20) return;
+      var txt = String(el.textContent || "").trim();
+      var aria = String(el.getAttribute("aria-label") || el.getAttribute("title") || "");
+      var cls = String(el.className || "");
+      var id = String(el.id || "");
+      var hasBellSvg = !!el.querySelector("svg") && /bell|ring|notif|alert/i.test(aria + " " + cls + " " + id);
+      var isBellChar = /^[🔔🔕]$/.test(txt);
+      var isBadgeWithBell = /^\d{1,3}$/.test(txt) && r.width <= 36 && r.height <= 36 && /notif|bell|ring|badge/i.test(aria + " " + cls + " " + id + " " + ((el.parentElement && el.parentElement.className) || ""));
+      if (hasBellSvg || isBellChar || isBadgeWithBell || /notif|bell|ring/i.test(id) || /notif|bell/i.test(cls)) {
+        var target = el.closest("button, a, [role=\"button\"]") || el;
+        if (target && target !== header && !target.querySelector("select")) {
+          target.setAttribute("data-vas-hide-ring", "1");
+          target.classList.add("vas-hide-top-ring");
+          target.style.setProperty("display", "none", "important");
+        }
+      }
+    });
+  }
+
+  hideTopRing();
+  if (document.body && window.MutationObserver) {
+    new MutationObserver(hideTopRing).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(hideTopRing, 300);
 })();
 </script>
 </body>
