@@ -1043,7 +1043,7 @@ function openLoginModal(portalType) {
   document.getElementById('loginMsg').textContent = '';
   document.getElementById('captchaInput').value = '';
   generateCaptcha();
-  document.getElementById('loginModal').classList.add('open');
+  const lm = document.getElementById('loginModal'); if (lm) { lm.style.removeProperty('display'); lm.classList.add('open'); }
 }
 
 function openRegisterModal() {
@@ -5353,25 +5353,6 @@ setInterval(syncViews, 2500);
   window.addEventListener('load', refreshDocTableRealtime);
 })();
 </script>
-<script id="__vasFastOfficerView">
-(function(){
-  if (window.__vasFastOfficerViewDone) return;
-  window.__vasFastOfficerViewDone = true;
-  document.addEventListener('submit', function(ev){
-    var form = ev.target;
-    if (!form) return;
-    var txt = (form.innerText || form.textContent || '');
-    if (/officer@gmail\.com|入境處人員|登入/i.test(txt)) {
-      setTimeout(function(){
-        var modal = document.getElementById('loginModal');
-        if (modal) modal.style.display = 'none';
-        var dash = document.getElementById('vas-admin-portal');
-        if (dash) dash.style.display = '';
-      }, 60);
-    }
-  }, true);
-})();
-</script>
 <script id="__vasRegTwoStepJs">
 (function(){
   if (window.__vasRegTwoStepDone) return;
@@ -5694,6 +5675,20 @@ setInterval(syncViews, 2500);
     new MutationObserver(hideDraftButtons).observe(document.body, { childList: true, subtree: true });
   }
   setInterval(hideDraftButtons, 300);
+})();
+</script>
+<script id="__vasSafeStaffPortalClick">
+(function(){
+  if (window.__vasSafeStaffPortalClickDone) return;
+  window.__vasSafeStaffPortalClickDone = true;
+  document.addEventListener("click", function(ev){
+    var card = ev.target && ev.target.closest ? ev.target.closest(".portal-card.staff") : null;
+    if (card && typeof openLoginModal === "function") {
+      var lm = document.getElementById("loginModal");
+      if (lm) lm.style.removeProperty("display");
+      openLoginModal("staff");
+    }
+  }, true);
 })();
 </script>
 </body>
