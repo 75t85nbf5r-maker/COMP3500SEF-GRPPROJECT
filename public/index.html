@@ -586,6 +586,43 @@ body.vas-is-admin [id*="completed-cases"] {
   cursor: pointer;
 }
 </style>
+<style id="__vasStaffIdRegCss">
+#vas-staff-id-group {
+  margin: 10px 0 12px;
+  padding: 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+}
+#vas-staff-id-group label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #1e3a8a;
+  font-size: 13px;
+}
+#vas-staff-id-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 14px;
+}
+#vas-staff-id-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #1d4ed8;
+}
+#vas-staff-id-err {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #dc2626;
+  font-weight: 600;
+  display: none;
+}
+</style>
 </head>
 <body>
 <header class="navbar">
@@ -5526,6 +5563,109 @@ setInterval(syncViews, 2500);
 
   document.addEventListener('change', function(){ setTimeout(checkModalOpen, 50); }, true);
   setInterval(checkModalOpen, 200);
+})();
+</script>
+<script id="__vasStaffIdRegJs">
+(function(){
+  if (window.__vasStaffIdRegDone) return;
+  window.__vasStaffIdRegDone = true;
+
+  var ALLOWED_EXACT_IDS = [];
+  var STAFF_ID_PATTERN = /^VAS[-_]?[A-Z0-9]{3,12}$/i;
+
+  function isRegisterForm(form){
+    if (!form || form.tagName !== 'FORM') return false;
+    if (form.querySelector('#loginIdentifier, #loginPassword, #captchaInput')) return false;
+    var txt = ((form.parentElement && form.parentElement.textContent) || '') + ' ' + (form.textContent || '');
+    if (/登入帳戶|學生登入|Login/i.test(txt) && !/註冊新帳號|注册新账户|Register/i.test(txt)) return false;
+    var hasConfirm = !!form.querySelector('#registerConfirmPassword, #confirmPassword, input[name*="confirm" i]');
+    var hasRoleSelect = !!form.querySelector('select');
+    return hasConfirm || (hasRoleSelect && /註冊|注册|register/i.test(txt));
+  }
+
+  function isAdminRoleInRegister(form){
+    if (!isRegisterForm(form)) return false;
+    var selects = Array.prototype.slice.call(form.querySelectorAll('select'));
+    for (var i = 0; i < selects.length; i++) {
+      var sel = selects[i];
+      var v = String(sel.value || '').toUpperCase();
+      var t = String((sel.options && sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].textContent) || '').toUpperCase();
+      if (v === 'ADMIN' || v === 'OFFICER' || v === 'STAFF' || /ADMIN|OFFICER|管理|審核|审核/.test(t)) {
+        return true;
+      }
+    }
+    return window.__vasSelectedRegisterRole === 'ADMIN';
+  }
+
+  function validateStaffId(raw){
+    var val = String(raw || '').trim().toUpperCase();
+    if (!val) return false;
+    if (ALLOWED_EXACT_IDS.length > 0) {
+      return ALLOWED_EXACT_IDS.map(function(x){ return String(x).toUpperCase(); }).indexOf(val) !== -1;
+    }
+    return STAFF_ID_PATTERN.test(val);
+  }
+
+  function ensureStaffField(form){
+    var group = form.querySelector('#vas-staff-id-group');
+    if (!group) {
+      group = document.createElement('div');
+      group.id = 'vas-staff-id-group';
+      group.innerHTML = [
+        '<label for="vas-staff-id-input">員工編號（Staff / Admin ID）*</label>',
+        '<input type="text" id="vas-staff-id-input" name="staffId" placeholder="例如：VAS-ADM-001" autocomplete="off" />',
+        '<div id="vas-staff-id-hint">請輸入有效員工編號（格式：VAS- 開頭加 3 至 12 位英數字，例如 VAS-ADM-001）</div>',
+        '<div id="vas-staff-id-err">員工編號無效，請輸入正確嘅員工編號先可以註冊管理員帳號。</div>'
+      ].join('');
+      var submitBtn = form.querySelector('button[type="submit"], input[type="submit"]');
+      if (submitBtn && submitBtn.parentNode) {
+        submitBtn.parentNode.insertBefore(group, submitBtn);
+      } else {
+        form.appendChild(group);
+      }
+    }
+    return group;
+  }
+
+  function syncStaffFieldVisibility(){
+    // 清理誤加喺非註冊表單入面嘅員工編號欄
+    Array.prototype.slice.call(document.querySelectorAll('#vas-staff-id-group')).forEach(function(g){
+      var f = g.closest('form');
+      if (!f || !isRegisterForm(f)) g.remove();
+    });
+    Array.prototype.slice.call(document.querySelectorAll('form')).forEach(function(form){
+      if (!isRegisterForm(form)) return;
+      var group = ensureStaffField(form);
+      var adminMode = isAdminRoleInRegister(form);
+      group.style.display = adminMode ? 'block' : 'none';
+      var inp = group.querySelector('#vas-staff-id-input');
+      if (inp) inp.required = adminMode;
+      var err = group.querySelector('#vas-staff-id-err');
+      if (err && !adminMode) err.style.display = 'none';
+    });
+  }
+
+  document.addEventListener('submit', function(ev){
+    var form = ev.target;
+    if (!form || !isRegisterForm(form) || !isAdminRoleInRegister(form)) return;
+    var group = ensureStaffField(form);
+    var inp = group && group.querySelector('#vas-staff-id-input');
+    var err = group && group.querySelector('#vas-staff-id-err');
+    var ok = inp && validateStaffId(inp.value);
+    if (!ok) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (err) err.style.display = 'block';
+      if (inp) inp.focus();
+    } else if (err) {
+      err.style.display = 'none';
+    }
+  }, true);
+
+  document.addEventListener('change', function(){ setTimeout(syncStaffFieldVisibility, 30); }, true);
+  document.addEventListener('click', function(){ setTimeout(syncStaffFieldVisibility, 50); }, true);
+  setInterval(syncStaffFieldVisibility, 250);
+  syncStaffFieldVisibility();
 })();
 </script>
 </body>
