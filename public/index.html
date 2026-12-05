@@ -623,6 +623,12 @@ body.vas-is-admin [id*="completed-cases"] {
   display: none;
 }
 </style>
+<style id="__vasHideSaveDraftCss">
+[data-vas-hide-draft="1"],
+.vas-hide-save-draft {
+  display: none !important;
+}
+</style>
 </head>
 <body>
 <header class="navbar">
@@ -5666,6 +5672,28 @@ setInterval(syncViews, 2500);
   document.addEventListener('click', function(){ setTimeout(syncStaffFieldVisibility, 50); }, true);
   setInterval(syncStaffFieldVisibility, 250);
   syncStaffFieldVisibility();
+})();
+</script>
+<script id="__vasHideSaveDraftJs">
+(function(){
+  if (window.__vasHideSaveDraftDone) return;
+  window.__vasHideSaveDraftDone = true;
+  function hideDraftButtons(){
+    var items = Array.prototype.slice.call(document.querySelectorAll('button, input[type="button"], input[type="submit"], a[role="button"]'));
+    items.forEach(function(el){
+      var txt = String(el.textContent || el.value || el.title || '').replace(/\s+/g, ' ').trim();
+      if (/儲存草稿|储存草稿|save draft/i.test(txt)) {
+        el.setAttribute('data-vas-hide-draft', '1');
+        el.classList.add('vas-hide-save-draft');
+        el.style.setProperty('display', 'none', 'important');
+      }
+    });
+  }
+  hideDraftButtons();
+  if (document.body && window.MutationObserver) {
+    new MutationObserver(hideDraftButtons).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(hideDraftButtons, 300);
 })();
 </script>
 </body>
