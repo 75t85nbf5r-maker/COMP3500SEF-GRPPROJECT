@@ -532,6 +532,60 @@ body.vas-is-admin [id*="completed-cases"] {
   display: none !important;
 }
 </style>
+<style id="__vasRegTwoStepCss">
+.vas-reg-step1-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 16px 0 8px;
+}
+.vas-reg-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 22px 14px;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.vas-reg-choice-card:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+  transform: translateY(-1px);
+}
+.vas-reg-choice-sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: #475569;
+}
+.vas-reg-role-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 13px;
+  color: #1e3a8a;
+}
+.vas-reg-change-btn {
+  background: transparent;
+  border: 1px solid #93c5fd;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 12px;
+  color: #1d4ed8;
+  cursor: pointer;
+}
+</style>
 </head>
 <body>
 <header class="navbar">
@@ -5273,6 +5327,205 @@ setInterval(syncViews, 2500);
       }, 60);
     }
   }, true);
+})();
+</script>
+<script id="__vasRegTwoStepJs">
+(function(){
+  if (window.__vasRegTwoStepDone) return;
+  window.__vasRegTwoStepDone = true;
+
+  function detectLang(){
+    var sel = document.querySelector('select[id*="lang" i], select[name*="lang" i], #languageSelect, #langSelect');
+    if (sel) {
+      var v = ((sel.value || '') + ' ' + ((sel.options && sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].textContent) || '')).toLowerCase();
+      if (/简|简体|simplified|zh-cn|cn/.test(v)) return 'zh-cn';
+      if (/繁|繁体|traditional|zh-hk|zh-tw|hk|tw/.test(v)) return 'zh-hk';
+      if (/en|english/.test(v)) return 'en';
+    }
+    var langBtn = Array.prototype.slice.call(document.querySelectorAll('button, [role="button"], select, .lang-btn, [class*="lang"]')).find(function(el){
+      var t = (el.textContent || el.value || '').trim();
+      return /^(English|繁體中文|简体中文|簡體中文)$/i.test(t) || /繁體中文|简体中文|簡體中文/.test(t);
+    });
+    var probe = ((langBtn && (langBtn.textContent || langBtn.value)) || '') + ' ' + ((document.body && document.body.innerText) || '').slice(0, 800);
+    if (/简体中文|欢迎使用签证申请系统|注册新账户|管理员/.test(probe)) return 'zh-cn';
+    if (/繁體中文|歡迎使用簽證申請系統|註冊新帳號|管理員/.test(probe)) return 'zh-hk';
+    return 'en';
+  }
+
+  function getRoleLabels(lang){
+    if (lang === 'zh-cn') {
+      return {
+        studentTitle: '学生',
+        studentSub: '学生 / 申请人账号',
+        adminTitle: '管理员',
+        adminSub: '管理员 / 审核人员账号',
+        pickedPrefix: '已选择身份：',
+        reselect: '重新选择'
+      };
+    }
+    if (lang === 'zh-hk') {
+      return {
+        studentTitle: '學生',
+        studentSub: '學生 / 申請人帳號',
+        adminTitle: '管理員',
+        adminSub: '管理員 / 審核人員帳號',
+        pickedPrefix: '已選擇身份：',
+        reselect: '重新選擇'
+      };
+    }
+    return {
+      studentTitle: 'Student',
+      studentSub: 'Student / Applicant Account',
+      adminTitle: 'Admin',
+      adminSub: 'Admin / Reviewer Account',
+      pickedPrefix: 'Selected Role: ',
+      reselect: 'Change Role'
+    };
+  }
+
+  function refreshStep1Labels(step1){
+    if (!step1) return;
+    var labels = getRoleLabels(detectLang());
+    var stBtn = step1.querySelector('[data-reg-role="STUDENT"]');
+    var adBtn = step1.querySelector('[data-reg-role="ADMIN"]');
+    if (stBtn) {
+      var spans = stBtn.querySelectorAll('span');
+      if (spans[0]) spans[0].textContent = labels.studentTitle;
+      if (spans[1]) spans[1].textContent = labels.studentSub;
+    }
+    if (adBtn) {
+      var aspans = adBtn.querySelectorAll('span');
+      if (aspans[0]) aspans[0].textContent = labels.adminTitle;
+      if (aspans[1]) aspans[1].textContent = labels.adminSub;
+    }
+  }
+
+  function findRegisterTarget(){
+    var all = Array.prototype.slice.call(document.querySelectorAll('div, section, form, dialog'));
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (el.id === 'vas-reg-step1-wrap' || (el.closest && el.closest('#vas-reg-step1-wrap'))) continue;
+      var rect = el.getBoundingClientRect();
+      if (rect.width < 220 || rect.height < 180) continue;
+      var cs = window.getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+      var txt = (el.textContent || '');
+      var pwds = el.querySelectorAll('input[type="password"]').length;
+      var inputs = el.querySelectorAll('input').length;
+      if ((/註冊新帳號|注册新账户|Register/i.test(txt) && pwds >= 1 && inputs >= 3) || (pwds >= 2 && inputs >= 4)) {
+        var form = el.tagName === 'FORM' ? el : el.querySelector('form');
+        if (form) return { host: form.parentElement || el, form: form };
+        var submitBtn = Array.prototype.slice.call(el.querySelectorAll('button, input[type="submit"]')).find(function(b){
+          return /註冊|注册|register|submit/i.test((b.textContent || b.value || ''));
+        });
+        if (submitBtn) {
+          var wrapper = submitBtn.closest('form') || submitBtn.parentElement;
+          if (wrapper) return { host: wrapper.parentElement || el, form: wrapper };
+        }
+        return { host: el, form: el };
+      }
+    }
+    return null;
+  }
+
+  function applyRoleToControls(form, chosenRole){
+    if (!form) return;
+    Array.prototype.slice.call(form.querySelectorAll('select')).forEach(function(sel){
+      var opts = Array.prototype.slice.call(sel.options || []);
+      var matched = opts.find(function(o){
+        var v = (o.value || '').toUpperCase();
+        var t = (o.textContent || '').toUpperCase();
+        if (chosenRole === 'ADMIN') return v === 'ADMIN' || v === 'OFFICER' || /ADMIN|OFFICER|管理|审核/.test(t);
+        return v === 'USER' || v === 'STUDENT' || /STUDENT|USER|學生|学生|申請人|申请人/.test(t);
+      });
+      if (matched) {
+        sel.value = matched.value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    window.__vasSelectedRegisterRole = chosenRole;
+  }
+
+  function showStep1(target){
+    if (!target || !target.form) return;
+    target.form.style.setProperty('display', 'none', 'important');
+    var bar = target.host.querySelector('.vas-reg-role-bar');
+    if (bar) bar.style.setProperty('display', 'none', 'important');
+    var step1 = target.host.querySelector('#vas-reg-step1-wrap');
+    if (!step1) {
+      step1 = document.createElement('div');
+      step1.id = 'vas-reg-step1-wrap';
+      step1.className = 'vas-reg-step1-box';
+      step1.innerHTML = [
+        '<button type="button" class="vas-reg-choice-card" data-reg-role="STUDENT">',
+        '  <span style="font-size:16px;">Student</span>',
+        '  <span class="vas-reg-choice-sub">Student / Applicant Account</span>',
+        '</button>',
+        '<button type="button" class="vas-reg-choice-card" data-reg-role="ADMIN">',
+        '  <span style="font-size:16px;">Admin</span>',
+        '  <span class="vas-reg-choice-sub">Admin / Reviewer Account</span>',
+        '</button>'
+      ].join('');
+      target.form.parentNode.insertBefore(step1, target.form);
+    }
+    refreshStep1Labels(step1);
+    step1.style.setProperty('display', 'grid', 'important');
+  }
+
+  function showStep2(target, role){
+    if (!target || !target.form) return;
+    applyRoleToControls(target.form, role);
+    var labels = getRoleLabels(detectLang());
+    var step1 = target.host.querySelector('#vas-reg-step1-wrap');
+    if (step1) step1.style.setProperty('display', 'none', 'important');
+    var bar = target.host.querySelector('.vas-reg-role-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'vas-reg-role-bar';
+      bar.innerHTML = '<span class="vas-reg-role-label"></span><button type="button" class="vas-reg-change-btn">' + labels.reselect + '</button>';
+      target.form.parentNode.insertBefore(bar, target.form);
+      bar.querySelector('.vas-reg-change-btn').addEventListener('click', function(){
+        showStep1(target);
+      });
+    }
+    var chgBtn = bar.querySelector('.vas-reg-change-btn');
+    if (chgBtn) chgBtn.textContent = labels.reselect;
+    var roleName = role === 'ADMIN' ? labels.adminTitle : labels.studentTitle;
+    bar.querySelector('.vas-reg-role-label').textContent = labels.pickedPrefix + roleName;
+    bar.style.setProperty('display', 'flex', 'important');
+    target.form.style.removeProperty('display');
+  }
+
+  var activeTarget = null;
+  function checkModalOpen(){
+    var t = findRegisterTarget();
+    if (t && t.form !== activeTarget) {
+      activeTarget = t.form;
+      showStep1(t);
+    } else if (t && t.form === activeTarget) {
+      var s1 = t.host.querySelector('#vas-reg-step1-wrap');
+      if (s1 && window.getComputedStyle(s1).display !== 'none') refreshStep1Labels(s1);
+    } else if (!t && activeTarget) {
+      activeTarget = null;
+    }
+  }
+
+  document.addEventListener('click', function(ev){
+    var card = ev.target && ev.target.closest ? ev.target.closest('.vas-reg-choice-card') : null;
+    if (card) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var role = card.getAttribute('data-reg-role') || 'STUDENT';
+      var t = findRegisterTarget();
+      showStep2(t, role);
+      return;
+    }
+    setTimeout(checkModalOpen, 30);
+    setTimeout(checkModalOpen, 150);
+  }, true);
+
+  document.addEventListener('change', function(){ setTimeout(checkModalOpen, 50); }, true);
+  setInterval(checkModalOpen, 200);
 })();
 </script>
 </body>
