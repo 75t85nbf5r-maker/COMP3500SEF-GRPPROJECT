@@ -7159,5 +7159,72 @@ setInterval(syncViews, 2500);
   setInterval(syncTrackerAndAdmin, 300);
 })();
 </script>
+<script id="__vasFixModalTitleAndCurrentEmail">
+(function(){
+  if (window.__vasFixModalTitleAndCurrentEmailDone) return;
+  window.__vasFixModalTitleAndCurrentEmailDone = true;
+
+  var EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+  var EMAIL_FIND_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+
+  function getActiveAccountEmail(){
+    var acctSel = document.getElementById("appUserId");
+    if (acctSel && acctSel.options && acctSel.selectedIndex >= 0){
+      var optTxt = String(acctSel.options[acctSel.selectedIndex].text || "").trim();
+      var m1 = optTxt.match(EMAIL_FIND_RE);
+      if (m1 && EMAIL_RE.test(m1[0])) return m1[0];
+    }
+    var inputs = Array.prototype.slice.call(document.querySelectorAll("input"));
+    for (var i = 0; i < inputs.length; i++){
+      var v = String(inputs[i].value || "").trim();
+      if (EMAIL_RE.test(v)) return v;
+    }
+    for (var k = 0; k < localStorage.length; k++){
+      try {
+        var raw = localStorage.getItem(localStorage.key(k));
+        var m2 = String(raw || "").match(EMAIL_FIND_RE);
+        if (m2 && EMAIL_RE.test(m2[0])) return m2[0];
+      } catch(e) {}
+    }
+    return "";
+  }
+
+  function cleanTitleAndSyncEmail(){
+    var currentEmail = getActiveAccountEmail();
+
+    // 1. 紅色位置：Application Details 標題唔顯示 Gmail
+    Array.prototype.slice.call(document.querySelectorAll("h1,h2,h3,h4,div,span,p")).forEach(function(el){
+      if (el.children.length > 0) return;
+      var txt = (el.textContent || "").trim();
+      if (/^Application Details\s*[—–-]/i.test(txt)) {
+        el.textContent = "Application Details";
+      }
+    });
+
+    // 2. 藍色位置：Application Details 表格內 Applicant Email 顯示真正用緊嘅 Mail
+    if (currentEmail){
+      Array.prototype.slice.call(document.querySelectorAll("tr")).forEach(function(tr){
+        var tds = tr.querySelectorAll("td");
+        if (tds.length >= 2){
+          var label = (tds[0].textContent || "").trim().toLowerCase();
+          if (label === "applicant email") {
+            tds[1].textContent = currentEmail;
+          }
+        }
+      });
+
+      // 同步下方 Application Progress Tracker 嘅 Email:
+      Array.prototype.slice.call(document.querySelectorAll("table tbody tr td")).forEach(function(td){
+        if (/Email:\s*/i.test(td.innerHTML || "")) {
+          td.innerHTML = td.innerHTML.replace(/(Email:\s*)([^<]+)/i, "$1" + currentEmail);
+        }
+      });
+    }
+  }
+
+  cleanTitleAndSyncEmail();
+  setInterval(cleanTitleAndSyncEmail, 250);
+})();
+</script>
 </body>
 </html>
