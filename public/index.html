@@ -6926,5 +6926,238 @@ setInterval(syncViews, 2500);
   }
 })();
 </script>
+<script id="__vasRemoveSelectPdfImageField">
+(function(){
+  if (window.__vasRemoveSelectPdfImageFieldDone) return;
+  window.__vasRemoveSelectPdfImageFieldDone = true;
+
+  function hidePdfImageUploadField(){
+    var nodes = Array.prototype.slice.call(document.querySelectorAll("label, div, p, span, input"));
+    nodes.forEach(function(el){
+      var txt = (el.textContent || "").trim();
+      var isTargetText = /Select PDF\s*\/\s*Image File\s*\(Max 10MB\)/i.test(txt);
+      var hasFileInput = el.querySelector && el.querySelector("input[type=\"file\"]");
+      if (isTargetText) {
+        var box = el.closest(".form-group, .field, .col, div") || el;
+        if (box && box.tagName !== "FORM" && box.id !== "appForm" && txt.length < 220) {
+          box.style.setProperty("display", "none", "important");
+        }
+      }
+      if (hasFileInput && /Select PDF|Max 10MB/i.test(el.textContent || "") && (el.textContent || "").length < 260) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+
+    // 精準隱藏只屬於 "Select PDF / Image File (Max 10MB)" 嘅容器，避免誤藏 TW supporting file
+    var labels = Array.prototype.slice.call(document.querySelectorAll("label, span, div"));
+    labels.forEach(function(lbl){
+      if (lbl.children.length > 3) return;
+      var t = (lbl.textContent || "").trim();
+      if (/^Select PDF\s*\/\s*Image File/i.test(t) || /Max 10MB/i.test(t)) {
+        var grp = lbl.parentElement;
+        if (grp && grp.id !== "appForm" && (grp.textContent || "").length < 260) {
+          grp.style.setProperty("display", "none", "important");
+        }
+      }
+    });
+  }
+
+  hidePdfImageUploadField();
+  setInterval(hidePdfImageUploadField, 250);
+})();
+</script>
+<script id="__vasFixExactSubmissionSync">
+(function(){
+  if (window.__vasFixExactSubmissionSyncDone) return;
+  window.__vasFixExactSubmissionSyncDone = true;
+
+  var latestSubmittedRecord = null;
+  var draftSnapshot = null;
+
+  function valByIds(ids){
+    for (var i = 0; i < ids.length; i++){
+      var el = document.getElementById(ids[i]);
+      if (el && String(el.value || "").trim() !== "") return String(el.value).trim();
+    }
+    return "";
+  }
+
+  function valByLabelHint(keywords){
+    var inputs = Array.prototype.slice.call(document.querySelectorAll("input, select"));
+    for (var i = 0; i < inputs.length; i++){
+      var inp = inputs[i];
+      if (inp.type === "file" || inp.type === "hidden") continue;
+      var grp = inp.closest(".form-group, .field, div") || inp.parentElement;
+      var hText = ((grp && grp.textContent) || "") + " " + (inp.placeholder || "") + " " + (inp.name || "") + " " + (inp.id || "");
+      var hl = hText.toLowerCase();
+      var matched = keywords.some(function(k){ return hl.indexOf(k.toLowerCase()) !== -1; });
+      if (matched && String(inp.value || "").trim() !== "") return String(inp.value).trim();
+    }
+    return "";
+  }
+
+  function captureFormData(){
+    var acctSel = document.getElementById("appUserId");
+    var acctText = (acctSel && acctSel.options && acctSel.selectedIndex >= 0) ? String(acctSel.options[acctSel.selectedIndex].text || "").trim() : "";
+    var emMatch = acctText.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    var email = valByIds(["email", "applicantEmail"]) || valByLabelHint(["email", "電郵"]) || (emMatch ? emMatch[0] : "");
+    var fullName = valByIds(["fullName", "applicantName", "name"]) || valByLabelHint(["full name", "全名", "姓名"]);
+    var ageRaw = valByIds(["age", "applicantAge"]) || valByLabelHint(["age", "年齡"]);
+    var passportNumber = valByIds(["passportNumber", "passportNo", "passport"]) || valByLabelHint(["passport number", "護照號碼"]);
+    var passportExpiry = valByIds(["passportExpiry", "passportExp", "expiryDate"]) || valByLabelHint(["passport expiry", "護照有效期", "expiry"]);
+    var currentAddress = valByIds(["currentAddress", "address", "residentialAddress"]) || valByLabelHint(["current residential address", "現時居住地址", "address"]);
+    var hostInstitution = valByIds(["hostInstitution", "school", "university", "institution"]) || valByLabelHint(["school", "university", "學校", "大學", "機構"]);
+    var accommodationAddress = valByIds(["accommodationAddress", "localAddress", "dormAddress"]) || valByLabelHint(["accommodation", "住宿地址"]);
+    var destinationCountry = valByIds(["targetCountry", "destinationCountry", "country"]) || valByLabelHint(["destination", "目的地", "country"]);
+    var visaType = valByIds(["visaType", "visaCategory"]) || valByLabelHint(["visa category", "visa type", "簽證類別"]);
+
+    return {
+      email: email,
+      fullName: fullName,
+      age: ageRaw,
+      passportNumber: passportNumber,
+      passportExpiry: passportExpiry,
+      currentAddress: currentAddress,
+      hostInstitution: hostInstitution,
+      accommodationAddress: accommodationAddress,
+      destinationCountry: destinationCountry,
+      visaType: visaType,
+      userInfo: { email: email, username: fullName || email }
+    };
+  }
+
+  function applyRecordToRow(tr, rec){
+    if (!tr || !rec) return;
+    var cells = tr.querySelectorAll("td");
+    if (cells.length >= 2){
+      var nm = rec.fullName || rec.email || "Applicant";
+      var ag = rec.age || "-";
+      var ps = rec.passportNumber || "-";
+      var ex = rec.passportExpiry || "-";
+      var em = rec.email || (rec.userInfo && rec.userInfo.email) || "-";
+      cells[0].innerHTML = "<strong>" + nm + "</strong> (Age: " + ag + ")<br/>" +
+        "<span style=\"font-size:12px;color:#475569;\">Passport: " + ps + " (Exp: " + ex + ")</span><br/>" +
+        "<span style=\"font-size:12px;color:#475569;\">Email: " + em + "</span>";
+
+      var ctry = rec.destinationCountry || "-";
+      var visa = rec.visaType || "-";
+      var sch = rec.hostInstitution || "-";
+      var addr = rec.currentAddress || "-";
+      cells[1].innerHTML = "<strong>" + ctry + " - " + visa + "</strong><br/>" +
+        "<span style=\"font-size:12px;color:#475569;\">School/Org: " + sch + "</span><br/>" +
+        "<span style=\"font-size:12px;color:#475569;\">Local Addr: " + addr + "</span>";
+    }
+  }
+
+  function syncTrackerAndAdmin(){
+    var snap = captureFormData();
+    if (snap.fullName || snap.passportNumber || snap.currentAddress || snap.hostInstitution) {
+      draftSnapshot = snap;
+    }
+    var rec = latestSubmittedRecord || draftSnapshot;
+    if (!rec) return;
+
+    // 1. 同步學生頁面 Application Progress Tracker 表格
+    Array.prototype.slice.call(document.querySelectorAll("table")).forEach(function(tbl){
+      if (/Applicant\s*&\s*Passport|Destination\s*&\s*Institution/i.test(tbl.textContent || "")){
+        var rows = Array.prototype.slice.call(tbl.querySelectorAll("tbody tr"));
+        if (rows[0]) applyRecordToRow(rows[0], rec);
+      }
+    });
+
+    // 2. 同步 Admin Review Dashboard 卡片文字
+    var adminList = document.getElementById("admin-app-list");
+    if (adminList && latestSubmittedRecord){
+      var firstCard = adminList.firstElementChild;
+      if (firstCard){
+        var strongEl = firstCard.querySelector("strong");
+        if (strongEl && latestSubmittedRecord.fullName) strongEl.textContent = latestSubmittedRecord.fullName;
+        var infoLine = ["Passport: " + (latestSubmittedRecord.passportNumber || "-"), "Age: " + (latestSubmittedRecord.age || "-"), "School/Org: " + (latestSubmittedRecord.hostInstitution || "-"), "Country: " + (latestSubmittedRecord.destinationCountry || "-")].join(" | ");
+        Array.prototype.slice.call(firstCard.querySelectorAll("div")).forEach(function(d){
+          if (/Passport:.*Age:.*School\/Org:/i.test(d.textContent || "") && d.children.length === 0){
+            d.textContent = infoLine;
+          } else if (/Address:.*Visa:/i.test(d.textContent || "") && d.children.length === 0){
+            d.textContent = "Address: " + (latestSubmittedRecord.currentAddress || "-") + " | Visa: " + (latestSubmittedRecord.visaType || "-");
+          }
+        });
+      }
+    }
+
+    // 3. 同步 Application Details 彈窗表格
+    if (latestSubmittedRecord){
+      Array.prototype.slice.call(document.querySelectorAll("tr")).forEach(function(tr){
+        var tds = tr.querySelectorAll("td");
+        if (tds.length < 2) return;
+        var k = (tds[0].textContent || "").trim().toLowerCase();
+        if (k === "applicant email" && latestSubmittedRecord.email) tds[1].textContent = latestSubmittedRecord.email;
+        if (k === "full name" && latestSubmittedRecord.fullName) tds[1].textContent = latestSubmittedRecord.fullName;
+        if (k === "age" && latestSubmittedRecord.age) tds[1].textContent = String(latestSubmittedRecord.age);
+        if (k === "passport number" && latestSubmittedRecord.passportNumber) tds[1].textContent = latestSubmittedRecord.passportNumber;
+        if (k === "passport expiry" && latestSubmittedRecord.passportExpiry) tds[1].textContent = latestSubmittedRecord.passportExpiry;
+        if (k === "current address" && latestSubmittedRecord.currentAddress) tds[1].textContent = latestSubmittedRecord.currentAddress;
+        if (k === "host school / org" && latestSubmittedRecord.hostInstitution) tds[1].textContent = latestSubmittedRecord.hostInstitution;
+        if (k === "accommodation address" && latestSubmittedRecord.accommodationAddress) tds[1].textContent = latestSubmittedRecord.accommodationAddress;
+        if (k === "target country" && latestSubmittedRecord.destinationCountry) tds[1].textContent = latestSubmittedRecord.destinationCountry;
+        if (k === "visa type" && latestSubmittedRecord.visaType) tds[1].textContent = latestSubmittedRecord.visaType;
+      });
+    }
+  }
+
+  // 喺提交按鈕按下前立即鎖定完整表單快照
+  document.addEventListener("click", function(ev){
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button, input[type=\"submit\"]") : null;
+    if (!btn) return;
+    var txt = (btn.textContent || btn.value || "").toLowerCase();
+    if (/submit application|提交申請|send email alert|發送電郵提示/i.test(txt)){
+      var snap = captureFormData();
+      if (snap.fullName || snap.passportNumber || snap.currentAddress) {
+        draftSnapshot = snap;
+      }
+    }
+  }, true);
+
+  if (typeof window.fetch === "function"){
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var method = (init && init.method) ? String(init.method).toUpperCase() : "GET";
+      if (/\/api\/applications/i.test(url) && (method === "POST" || method === "PUT" || method === "PATCH")){
+        var snap = captureFormData();
+        if (!snap.fullName && draftSnapshot && draftSnapshot.fullName) snap = draftSnapshot;
+        latestSubmittedRecord = Object.assign({}, snap);
+        if (init && typeof init.body === "string"){
+          try {
+            var bodyObj = JSON.parse(init.body);
+            var merged = Object.assign({}, bodyObj);
+            ["email", "fullName", "age", "passportNumber", "passportExpiry", "currentAddress", "hostInstitution", "accommodationAddress", "destinationCountry", "visaType"].forEach(function(k){
+              if (snap[k]) merged[k] = (k === "age" && !isNaN(Number(snap[k]))) ? Number(snap[k]) : snap[k];
+            });
+            if (snap.email) merged.userInfo = Object.assign({}, bodyObj.userInfo || {}, { email: snap.email, username: snap.fullName || snap.email });
+            init = Object.assign({}, init, { body: JSON.stringify(merged) });
+          } catch(e) {}
+        }
+      }
+      return origFetch(input, init).then(function(res){
+        if (/\/api\/(admin\/)?applications/i.test(url) && method === "GET" && latestSubmittedRecord){
+          res.clone().text().then(function(txt){
+            try {
+              var d = JSON.parse(txt);
+              if (d && Array.isArray(d.applications) && d.applications.length > 0){
+                d.applications[0] = Object.assign({}, d.applications[0], latestSubmittedRecord);
+              }
+            } catch(e) {}
+            setTimeout(syncTrackerAndAdmin, 80);
+          });
+        } else if (/\/api\/applications/i.test(url) && method === "POST"){
+          setTimeout(syncTrackerAndAdmin, 120);
+        }
+        return res;
+      });
+    };
+  }
+
+  setInterval(syncTrackerAndAdmin, 300);
+})();
+</script>
 </body>
 </html>
