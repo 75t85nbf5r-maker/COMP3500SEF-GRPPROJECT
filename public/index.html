@@ -6179,98 +6179,6 @@ setInterval(syncViews, 2500);
   setInterval(syncActiveNoticeLang, 250);
 })();
 </script>
-<script id="__vasPasswordRuleHint">
-(function(){
-  if (window.__vasPasswordRuleHintDone) return;
-  window.__vasPasswordRuleHintDone = true;
-
-  var HINT_DICT = {
-    en: "Password must include uppercase & lowercase letters, numbers, and symbols.",
-    "zh-hk": "密碼必須包含大細楷英文字母、數字及符號。",
-    "zh-cn": "密码必须包含大小写英文字母、数字及符号。"
-  };
-
-  function normalizeLang(raw){
-    var s = String(raw || "").trim().toLowerCase();
-    if (!s) return "";
-    if (/zh[-_]?cn|简体|簡體|simplified|^cn$/.test(s)) return "zh-cn";
-    if (/zh[-_]?hk|zh[-_]?tw|繁體|繁体|traditional|^hk$|^tw$/.test(s)) return "zh-hk";
-    if (/^en($|[-_]|\b)|english/.test(s)) return "en";
-    return "";
-  }
-
-  function detectLang(){
-    var selects = Array.prototype.slice.call(document.querySelectorAll("select"));
-    for (var i = 0; i < selects.length; i++) {
-      var sel = selects[i];
-      var allOpts = Array.prototype.slice.call(sel.options || []).map(function(o){ return o.textContent || ""; }).join(" ");
-      var isLangSel = /lang/i.test(sel.id || "") || /lang/i.test(sel.name || "") || (/english/i.test(allOpts) && (/繁體|繁体|简体|簡體/.test(allOpts)));
-      if (isLangSel) {
-        var opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
-        var code = normalizeLang((opt && (opt.value || opt.textContent)) || sel.value);
-        if (code) return code;
-      }
-    }
-    var g = (typeof currentLang !== "undefined" && currentLang) || window.currentLang || window.__vasLang || localStorage.getItem("vas_lang") || localStorage.getItem("lang") || document.documentElement.getAttribute("lang") || "";
-    var gCode = normalizeLang(g);
-    if (gCode) return gCode;
-    var modal = document.getElementById("registerModal");
-    if (modal) {
-      var t = modal.textContent || "";
-      if (/注册新账户|已选择身份/.test(t)) return "zh-cn";
-      if (/註冊新帳戶|已選擇身份/.test(t)) return "zh-hk";
-      if (/Register Account|Selected Role/i.test(t)) return "en";
-    }
-    return "en";
-  }
-
-  function getPasswordInput(){
-    var modal = document.getElementById("registerModal");
-    var root = modal || document;
-    var byId = root.querySelector("#regPassword, #registerPassword, input[id*=\"password\" i]:not([id*=\"confirm\" i]):not([id*=\"login\" i])");
-    if (byId) return byId;
-    var pwInputs = Array.prototype.slice.call(root.querySelectorAll("input[type=\"password\"]"));
-    for (var i = 0; i < pwInputs.length; i++) {
-      var el = pwInputs[i];
-      var idn = ((el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "")).toLowerCase();
-      if (!/confirm|re-enter|確認|确认|login/.test(idn)) return el;
-    }
-    return null;
-  }
-
-  function ensureHintEl(){
-    var pw = getPasswordInput();
-    if (!pw) return;
-    var hint = document.getElementById("__vasPwRequirementText");
-    if (!hint) {
-      hint = document.createElement("div");
-      hint.id = "__vasPwRequirementText";
-      hint.style.cssText = "margin-top:5px;font-size:12px;line-height:1.4;color:#4b5563;";
-    }
-    if (pw.nextElementSibling !== hint) {
-      pw.insertAdjacentElement("afterend", hint);
-    }
-    var r = pw.getBoundingClientRect();
-    hint.style.display = (r.width > 0 && r.height > 0) ? "block" : "none";
-    hint.textContent = HINT_DICT[detectLang()] || HINT_DICT.en;
-  }
-
-  ensureHintEl();
-  if (document.body && window.MutationObserver) {
-    var timer = null;
-    new MutationObserver(function(){
-      if (timer) return;
-      timer = setTimeout(function(){
-        timer = null;
-        ensureHintEl();
-      }, 40);
-    }).observe(document.body, { childList: true, subtree: true });
-  }
-  document.addEventListener("click", function(){ setTimeout(ensureHintEl, 50); }, true);
-  document.addEventListener("change", function(){ setTimeout(ensureHintEl, 50); }, true);
-  setInterval(ensureHintEl, 300);
-})();
-</script>
 <script id="__vasPwEyeJs">
 (function(){
   if (window.__vasPwEyeDone) return;
@@ -6321,31 +6229,6 @@ setInterval(syncViews, 2500);
     }).observe(document.body, { childList: true, subtree: true });
   }
   setInterval(attachEyeButtons, 400);
-})();
-</script>
-<script id="__vasShowRegisterApiError">
-(function(){
-  if (window.__vasShowRegisterApiErrorDone) return;
-  window.__vasShowRegisterApiErrorDone = true;
-  if (typeof window.fetch !== "function") return;
-  var origFetch = window.fetch.bind(window);
-  window.fetch = function(input, init){
-    return origFetch(input, init).then(function(res){
-      var url = typeof input === "string" ? input : (input && input.url) || "";
-      if (/\/api\/auth\/register\b/i.test(url) && !res.ok) {
-        res.clone().text().then(function(txt){
-          var msg = txt;
-          try { var j = JSON.parse(txt); msg = j.error || j.message || txt; } catch(e) {}
-          var box = document.getElementById("regMsg");
-          if (box) {
-            box.style.color = "#dc2626";
-            box.textContent = "[" + res.status + "] " + (msg || "Registration failed.");
-          }
-        });
-      }
-      return res;
-    });
-  };
 })();
 </script>
 <script id="__vasHideOfficerReviewJs">
@@ -6436,6 +6319,461 @@ setInterval(syncViews, 2500);
     }).observe(document.body, { childList: true, subtree: true });
   }
   setInterval(syncOfficerReviewVisibility, 300);
+})();
+</script>
+<script id="__vasSendCodeDisplay">
+(function(){
+  if (window.__vasSendCodeDisplayDone) return;
+  window.__vasSendCodeDisplayDone = true;
+
+  function normalizeLang(raw){
+    var s = String(raw || "").trim().toLowerCase();
+    if (!s) return "";
+    if (/zh[-_]?cn|简体|簡體|simplified|^cn$/.test(s)) return "zh-cn";
+    if (/zh[-_]?hk|zh[-_]?tw|繁體|繁体|traditional|^hk$|^tw$/.test(s)) return "zh-hk";
+    if (/^en($|[-_]|\b)|english/.test(s)) return "en";
+    return "";
+  }
+
+  function detectLang(){
+    var selects = Array.prototype.slice.call(document.querySelectorAll("select"));
+    for (var i = 0; i < selects.length; i++) {
+      var sel = selects[i];
+      var allOpts = Array.prototype.slice.call(sel.options || []).map(function(o){ return o.textContent || ""; }).join(" ");
+      var isLangSel = /lang/i.test(sel.id || "") || /lang/i.test(sel.name || "") || (/english/i.test(allOpts) && (/繁體|繁体|简体|簡體/.test(allOpts)));
+      if (isLangSel) {
+        var opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+        var code = normalizeLang((opt && (opt.value || opt.textContent)) || sel.value);
+        if (code) return code;
+      }
+    }
+    var g = (typeof currentLang !== "undefined" && currentLang) || window.currentLang || window.__vasLang || localStorage.getItem("vas_lang") || localStorage.getItem("lang") || document.documentElement.getAttribute("lang") || "";
+    var gCode = normalizeLang(g);
+    if (gCode) return gCode;
+    return "en";
+  }
+
+  function formatSentText(email, code){
+    var lang = detectLang();
+    if (code) {
+      if (lang === "zh-hk") return "驗證碼已傳送至 " + email + "（驗證碼：" + code + "）。";
+      if (lang === "zh-cn") return "验证码已发送至 " + email + "（验证码：" + code + "）。";
+      return "Verification code sent to " + email + " (Code: " + code + ").";
+    }
+    if (lang === "zh-hk") return "驗證碼已傳送至 " + email + "，請查看伺服器終端機取得驗證碼。";
+    if (lang === "zh-cn") return "验证码已发送至 " + email + "，请查看服务器终端机获取验证码。";
+    return "Verification code sent to " + email + ". Please check the server terminal for the code.";
+  }
+
+  function showCodeNotice(text){
+    var box = document.getElementById("regMsg");
+    if (!box) {
+      var modal = document.getElementById("registerModal");
+      if (modal) {
+        box = document.createElement("div");
+        box.id = "regMsg";
+        box.style.cssText = "margin-top:8px;font-size:13px;line-height:1.4;";
+        var form = modal.querySelector("form") || modal;
+        form.appendChild(box);
+      }
+    }
+    if (box) {
+      box.style.display = "block";
+      box.style.visibility = "visible";
+      box.style.color = "#059669";
+      box.textContent = text;
+      box.setAttribute("data-vas-code-notice", "1");
+    }
+  }
+
+  if (typeof window.fetch === "function") {
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      return origFetch(input, init).then(function(res){
+        var url = typeof input === "string" ? input : (input && input.url) || "";
+        if (/\/api\/auth\/send-code\b/i.test(url) && res.ok) {
+          var reqEmail = "";
+          try {
+            if (init && init.body) {
+              var b = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
+              reqEmail = (b && (b.email || b.mail)) || "";
+            }
+          } catch(e) {}
+          if (!reqEmail) {
+            var inp = document.getElementById("regEmail");
+            if (inp) reqEmail = (inp.value || "").trim();
+          }
+          res.clone().text().then(function(txt){
+            var foundCode = "";
+            try {
+              var j = JSON.parse(txt);
+              foundCode = j.code || j.demoCode || j.verificationCode || (j.data && (j.data.code || j.data.demoCode)) || "";
+            } catch(e) {}
+            if (!foundCode) {
+              var m = String(txt || "").match(/\b(\d{4,8})\b/);
+              if (m) foundCode = m[1];
+            }
+            setTimeout(function(){
+              showCodeNotice(formatSentText(reqEmail || "your email", foundCode));
+            }, 60);
+          });
+        }
+        return res;
+      });
+    };
+  }
+})();
+</script>
+<script id="__vasDebugRegisterSubmit">
+(function(){
+  if (window.__vasDebugRegisterSubmitDone) return;
+  window.__vasDebugRegisterSubmitDone = true;
+
+  function ensureBox(){
+    var box = document.getElementById("regMsg");
+    if (!box) {
+      var modal = document.getElementById("registerModal");
+      if (modal) {
+        box = document.createElement("div");
+        box.id = "regMsg";
+        box.style.cssText = "margin-top:8px;font-size:13px;line-height:1.4;word-break:break-word;";
+        (modal.querySelector("form") || modal).appendChild(box);
+      }
+    }
+    if (box) { box.style.display = "block"; box.style.visibility = "visible"; }
+    return box;
+  }
+
+  if (typeof window.fetch === "function") {
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var isReg = /\/api\/auth\/register\b/i.test(url);
+      if (isReg) {
+        var box0 = ensureBox();
+        if (box0) { box0.style.color = "#2563eb"; box0.textContent = "Submitting registration..."; }
+      }
+      return origFetch(input, init).then(function(res){
+        if (isReg) {
+          res.clone().text().then(function(txt){
+            var box = ensureBox();
+            if (!box) return;
+            var msg = txt;
+            try { var j = JSON.parse(txt); msg = j.error || j.message || JSON.stringify(j); } catch(e) {}
+            box.style.color = res.ok ? "#059669" : "#dc2626";
+            box.textContent = "[" + res.status + "] " + (msg || (res.ok ? "Registered!" : "Failed"));
+          });
+        }
+        return res;
+      }).catch(function(err){
+        if (isReg) {
+          var box = ensureBox();
+          if (box) { box.style.color = "#dc2626"; box.textContent = "[Network Error] " + (err && err.message ? err.message : String(err)); }
+        }
+        throw err;
+      });
+    };
+  }
+})();
+</script>
+<script id="__vasRegSubmitStatus">
+(function(){
+  if (window.__vasRegSubmitStatusDone) return;
+  window.__vasRegSubmitStatusDone = true;
+
+  function ensureBox(){
+    var modal = document.getElementById("registerModal");
+    var box = document.getElementById("regMsg");
+    if (!box && modal) {
+      box = document.createElement("div");
+      box.id = "regMsg";
+      box.style.cssText = "margin-top:8px;font-size:13px;line-height:1.45;word-break:break-word;";
+      (modal.querySelector("form") || modal).appendChild(box);
+    }
+    if (box) {
+      box.style.display = "block";
+      box.style.visibility = "visible";
+    }
+    return box;
+  }
+
+  if (typeof window.fetch === "function") {
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var isReg = /\/api\/auth\/register\b/i.test(url);
+      return origFetch(input, init).then(function(res){
+        if (isReg) {
+          res.clone().text().then(function(txt){
+            var box = ensureBox();
+            if (!box) return;
+            var msg = txt;
+            try { var j = JSON.parse(txt); msg = j.error || j.message || JSON.stringify(j); } catch(e) {}
+            box.style.color = res.ok ? "#059669" : "#dc2626";
+            box.textContent = "[" + res.status + "] " + (msg || (res.ok ? "Registered!" : "Failed"));
+          });
+        }
+        return res;
+      }).catch(function(err){
+        if (isReg) {
+          var box = ensureBox();
+          if (box) {
+            box.style.color = "#dc2626";
+            box.textContent = "[Error] " + (err && err.message ? err.message : String(err));
+          }
+        }
+        throw err;
+      });
+    };
+  }
+})();
+</script>
+<script id="__vasFixAdminSubmitDirect">
+(function(){
+  if (window.__vasFixAdminSubmitDirectDone) return;
+  window.__vasFixAdminSubmitDirectDone = true;
+
+  function showMsg(color, txt){
+    var modal = document.getElementById("registerModal");
+    var box = document.getElementById("regMsg");
+    if (!box && modal) {
+      box = document.createElement("div");
+      box.id = "regMsg";
+      box.style.cssText = "margin-top:8px;font-size:13px;line-height:1.45;word-break:break-word;";
+      (modal.querySelector("form") || modal).appendChild(box);
+    }
+    if (box) {
+      box.style.display = "block";
+      box.style.visibility = "visible";
+      box.style.color = color;
+      box.textContent = txt;
+    }
+  }
+
+  function normalizeAdmin(v){
+    var s = String(v || "").trim().replace(/[^a-zA-Z0-9\s-]/g, "");
+    var m = s.match(/^admin[-\s]*0*([1-9]\d{0,2})$/i);
+    if (!m) return s;
+    var n = parseInt(m[1], 10);
+    if (n < 1 || n > 999) return s;
+    return "Admin " + String(n).padStart(3, "0");
+  }
+
+  function findStaffInput(){
+    var modal = document.getElementById("registerModal") || document.body;
+    if (!modal) return null;
+    var inputs = Array.prototype.slice.call(modal.querySelectorAll("input"));
+    for (var i = 0; i < inputs.length; i++){
+      var inp = inputs[i];
+      var wrap = inp.closest ? (inp.closest("div, label, .form-group, .field") || inp.parentElement) : inp.parentElement;
+      var meta = ((inp.id || "") + " " + (inp.name || "") + " " + (inp.placeholder || "") + " " + (wrap ? wrap.textContent : "")).toLowerCase();
+      if (/staff|admin.?id|員工編號|员工编号|admin\s*001/.test(meta)) return inp;
+    }
+    return null;
+  }
+
+  // 放寬輸入框限制，等用戶可以自由輸入 Admin 001 ~ Admin 999
+  setInterval(function(){
+    var inp = findStaffInput();
+    if (!inp) return;
+    inp.removeAttribute("pattern");
+    inp.setAttribute("placeholder", "Admin 001");
+    if (typeof inp.setCustomValidity === "function") inp.setCustomValidity("");
+  }, 250);
+
+  // 攔截 fetch 到 /api/auth/register，將 staffId 轉成標準 "Admin 001" 格式並顯示任何回應／錯誤
+  if (typeof window.fetch === "function") {
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var isReg = /register/i.test(url);
+      if (isReg && init && typeof init.body === "string") {
+        try {
+          var b = JSON.parse(init.body);
+          var inp = findStaffInput();
+          var rawId = (inp && inp.value) || b.staffId || b.staff_id || "";
+          var normId = normalizeAdmin(rawId);
+          if (normId) { b.staffId = normId; b.staff_id = normId; }
+          init = Object.assign({}, init, { body: JSON.stringify(b) });
+        } catch(e) {}
+      }
+      return origFetch(input, init).then(function(res){
+        if (isReg) {
+          res.clone().text().then(function(txt){
+            var msg = txt;
+            try { var j = JSON.parse(txt); msg = j.error || j.message || JSON.stringify(j); } catch(e) {}
+            showMsg(res.ok ? "#059669" : "#dc2626", "[" + res.status + "] " + (msg || (res.ok ? "Registered!" : "Failed")));
+          });
+        }
+        return res;
+      }).catch(function(err){
+        if (isReg) showMsg("#dc2626", "[Network Error] " + (err && err.message ? err.message : String(err)));
+        throw err;
+      });
+    };
+  }
+})();
+</script>
+<script id="__vasSetVasAdm001En">
+(function(){
+  if (window.__vasSetVasAdm001EnDone) return;
+  window.__vasSetVasAdm001EnDone = true;
+
+  var TEXTS = {
+    en: "Please enter a valid Staff ID (format: VASADM001 to VASADM999).",
+    "zh-hk": "請輸入有效員工編號（格式：VASADM001 至 VASADM999）。",
+    "zh-cn": "请输入有效员工编号（格式：VASADM001 至 VASADM999）。"
+  };
+
+  function normalizeLang(raw){
+    var s = String(raw || "").trim().toLowerCase();
+    if (!s) return "";
+    if (/zh[-_]?cn|简体|簡體|simplified|^cn$/.test(s)) return "zh-cn";
+    if (/zh[-_]?hk|zh[-_]?tw|繁體|繁体|traditional|^hk$|^tw$/.test(s)) return "zh-hk";
+    if (/^en($|[-_]|\b)|english/.test(s)) return "en";
+    return "";
+  }
+
+  function detectLang(){
+    var selects = Array.prototype.slice.call(document.querySelectorAll("select"));
+    for (var i = 0; i < selects.length; i++) {
+      var sel = selects[i];
+      var allOpts = Array.prototype.slice.call(sel.options || []).map(function(o){ return o.textContent || ""; }).join(" ");
+      var isLangSel = /lang/i.test(sel.id || "") || /lang/i.test(sel.name || "") || (/english/i.test(allOpts) && (/繁體|繁体|简体|簡體/.test(allOpts)));
+      if (isLangSel) {
+        var opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+        var code = normalizeLang((opt && (opt.value || opt.textContent)) || sel.value);
+        if (code) return code;
+      }
+    }
+    var g = (typeof currentLang !== "undefined" && currentLang) || window.currentLang || window.__vasLang || localStorage.getItem("vas_lang") || localStorage.getItem("lang") || document.documentElement.getAttribute("lang") || "";
+    return normalizeLang(g) || "en";
+  }
+
+  function applyStaffHint(){
+    var modal = document.getElementById("registerModal") || document.body;
+    if (!modal) return;
+    var lang = detectLang();
+    var msg = TEXTS[lang] || TEXTS.en;
+    var nodes = Array.prototype.slice.call(modal.querySelectorAll("div, span, small, p, label"));
+    nodes.forEach(function(el){
+      if (el.children.length > 0) return;
+      var txt = (el.textContent || "").trim();
+      if (/員工編號|员工编号|Staff ID/i.test(txt) && (/VAS-|VASADM|Admin\s*001|格式|format|請輸入|请输入|enter a valid/i.test(txt)) && !/無效|无效|error|錯誤|错误/i.test(txt)) {
+        if (txt !== msg) el.textContent = msg;
+      }
+    });
+  }
+
+  applyStaffHint();
+  if (document.body && window.MutationObserver) {
+    var t = null;
+    new MutationObserver(function(){
+      if (t) return;
+      t = setTimeout(function(){
+        t = null;
+        applyStaffHint();
+      }, 20);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  document.addEventListener("click", function(){ setTimeout(applyStaffHint, 25); }, true);
+  document.addEventListener("change", function(){ setTimeout(applyStaffHint, 25); }, true);
+  setInterval(applyStaffHint, 200);
+})();
+</script>
+<script id="__vasFixDropdownNoBounce">
+(function(){
+  if (window.__vasFixDropdownNoBounceDone) return;
+  window.__vasFixDropdownNoBounceDone = true;
+
+  var OPTIONS = [
+    { value: "ALL", label: "All Applications" },
+    { value: "Pending", label: "Unapproved / Pending" },
+    { value: "Approved", label: "Approved" },
+    { value: "Rejected", label: "Rejected" }
+  ];
+
+  function getLabelForValue(val){
+    var found = OPTIONS.find(function(o){ return o.value === val; });
+    return found ? found.label : (val || "All Applications");
+  }
+
+  function upgradeFilterDropdown(){
+    var sel = document.getElementById("admin-status-filter");
+    if (!sel) return;
+    if (sel.getAttribute("data-vas-custom-upgraded") === "1") return;
+    sel.setAttribute("data-vas-custom-upgraded", "1");
+
+    // 隱藏易彈收埋嘅原生 <select>，但保留喺 DOM 並同步 value 與 onchange
+    sel.style.position = "absolute";
+    sel.style.opacity = "0";
+    sel.style.pointerEvents = "none";
+    sel.style.width = "1px";
+    sel.style.height = "1px";
+
+    var wrap = document.createElement("div");
+    wrap.id = "__vasStableFilterWrap";
+    wrap.style.cssText = "position:relative;display:inline-block;min-width:190px;z-index:500;";
+
+    var trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.id = "__vasStableFilterTrigger";
+    trigger.textContent = getLabelForValue(sel.value || "ALL") + " ▾";
+    trigger.style.cssText = "width:100%;padding:6px 12px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:13px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;";
+
+    var menu = document.createElement("div");
+    menu.id = "__vasStableFilterMenu";
+    menu.style.cssText = "display:none;position:absolute;top:calc(100% + 4px);left:0;min-width:210px;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,0.14);padding:4px;z-index:99999;";
+
+    OPTIONS.forEach(function(opt){
+      var item = document.createElement("button");
+      item.type = "button";
+      item.textContent = opt.label;
+      item.setAttribute("data-vas-opt-val", opt.value);
+      item.style.cssText = "display:block;width:100%;text-align:left;padding:7px 10px;border:none;border-radius:6px;background:transparent;color:#0f172a;font-size:13px;cursor:pointer;";
+      item.onmouseenter = function(){ item.style.background = "#eff6ff"; };
+      item.onmouseleave = function(){ item.style.background = (sel.value === opt.value) ? "#dbeafe" : "transparent"; };
+      item.addEventListener("click", function(e){
+        e.preventDefault();
+        e.stopPropagation();
+        sel.value = opt.value;
+        trigger.textContent = opt.label + " ▾";
+        menu.style.display = "none";
+        Array.prototype.slice.call(menu.querySelectorAll("button")).forEach(function(b){
+          var isSel = b.getAttribute("data-vas-opt-val") === opt.value;
+          b.style.fontWeight = isSel ? "600" : "400";
+          b.style.background = isSel ? "#dbeafe" : "transparent";
+        });
+        if (typeof sel.onchange === "function") {
+          sel.onchange({ target: sel, currentTarget: sel });
+        }
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      menu.appendChild(item);
+    });
+
+    trigger.addEventListener("click", function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      var isOpen = menu.style.display === "block";
+      menu.style.display = isOpen ? "none" : "block";
+    });
+
+    document.addEventListener("click", function(e){
+      if (!wrap.contains(e.target)) {
+        menu.style.display = "none";
+      }
+    });
+
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+    if (sel.parentNode) {
+      sel.parentNode.insertBefore(wrap, sel);
+    }
+  }
+
+  upgradeFilterDropdown();
+  setInterval(upgradeFilterDropdown, 300);
 })();
 </script>
 </body>
