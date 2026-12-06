@@ -43,7 +43,33 @@ app.use('/api', apiRoutes);
 
 connectDB(process.env.MONGO_URI)
   .then(() => {
-    app.listen(PORT, () => {
+    
+// __vasDeleteApplicationRoute
+app.delete && app.delete("/api/admin/applications/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const mongoose = require("mongoose");
+    const collections = await mongoose.connection.db.listCollections().toArray();
+    let deleted = false;
+    for (const col of collections) {
+      if (!/application/i.test(col.name)) continue;
+      const c = mongoose.connection.db.collection(col.name);
+      let r = null;
+      if (mongoose.Types.ObjectId.isValid(id)) {
+        r = await c.deleteOne({ _id: new mongoose.Types.ObjectId(id) });
+      }
+      if (!r || !r.deletedCount) {
+        r = await c.deleteOne({ _id: id });
+      }
+      if (r && r.deletedCount > 0) { deleted = true; break; }
+    }
+    if (!deleted) return res.status(404).json({ error: "Application not found" });
+    return res.json({ ok: true, deleted: true, id });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Delete failed" });
+  }
+});
+app.listen(PORT, () => {
       console.log(`Server running at http://127.0.0.1:${PORT}`);
     });
   })

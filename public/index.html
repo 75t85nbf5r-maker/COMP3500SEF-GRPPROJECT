@@ -6776,5 +6776,80 @@ setInterval(syncViews, 2500);
   setInterval(upgradeFilterDropdown, 300);
 })();
 </script>
+<script id="__vasAddAdminDeleteRecord">
+(function(){
+  if (window.__vasAddAdminDeleteRecordDone) return;
+  window.__vasAddAdminDeleteRecordDone = true;
+
+  var lastAppsPayload = null;
+
+  if (typeof window.fetch === "function") {
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      return origFetch(input, init).then(function(res){
+        if (/\/api\/admin\/applications/i.test(url) && (!init || !init.method || init.method.toUpperCase() === "GET")) {
+          res.clone().text().then(function(txt){
+            try {
+              var d = JSON.parse(txt);
+              if (d && Array.isArray(d.applications)) {
+                lastAppsPayload = d.applications;
+                setTimeout(injectDeleteButtons, 60);
+              }
+            } catch(e) {}
+          });
+        }
+        return res;
+      });
+    };
+  }
+
+  function injectDeleteButtons() {
+    var listEl = document.getElementById("admin-app-list");
+    if (!listEl || !Array.isArray(lastAppsPayload)) return;
+    var cards = Array.prototype.slice.call(listEl.children || []);
+    cards.forEach(function(card, idx){
+      var app = lastAppsPayload[idx];
+      if (!app) return;
+      var appId = app._id || app.id || "";
+      if (!appId) return;
+      if (card.querySelector("[data-vas-del-id]")) return;
+      var actionRow = card.querySelector("button[onclick*=\"__saveStatus\"]");
+      var rowContainer = (actionRow && actionRow.parentElement) || card;
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.textContent = "Delete";
+      delBtn.setAttribute("data-vas-del-id", String(appId));
+      delBtn.style.cssText = "padding:6px 12px;border-radius:6px;border:none;background:#cf222e;color:#fff;cursor:pointer;";
+      rowContainer.appendChild(delBtn);
+    });
+  }
+
+  document.addEventListener("click", function(ev){
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-vas-del-id]") : null;
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var id = btn.getAttribute("data-vas-del-id");
+    if (!id) return;
+    if (!window.confirm("Confirm delete this application record?")) return;
+    btn.disabled = true;
+    fetch("/api/admin/applications/" + encodeURIComponent(id), {
+      method: "DELETE",
+      headers: { "x-user-role": "officer" }
+    }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, body: j }; }); })
+      .then(function(res){
+        if (!res.ok) throw new Error((res.body && res.body.error) || "Delete failed");
+        var ref = document.getElementById("admin-refresh-btn");
+        if (ref) ref.click();
+      }).catch(function(err){
+        btn.disabled = false;
+        alert(err.message || "Delete failed");
+      });
+  }, true);
+
+  setInterval(injectDeleteButtons, 300);
+})();
+</script>
 </body>
 </html>
