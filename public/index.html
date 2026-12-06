@@ -5906,5 +5906,96 @@ setInterval(syncViews, 2500);
   setInterval(hideTopRing, 300);
 })();
 </script>
+<script id="__vasRequireEmailAtV2">
+(function(){
+  if (window.__vasRequireEmailAtV2Done) return;
+  window.__vasRequireEmailAtV2Done = true;
+
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var ERR_MSG = "郵箱必須包含 @ 並為有效格式（例如 name@example.com）。";
+
+  function isValidEmail(val){
+    var s = String(val || "").trim();
+    return s.indexOf("@") > 0 && EMAIL_RE.test(s);
+  }
+
+  function getRegEmailInput(){
+    var byId = document.getElementById("regEmail");
+    if (byId) return byId;
+    var modal = document.getElementById("registerModal");
+    if (modal) {
+      var inp = modal.querySelector("input[type=\"email\"], input[id*=\"email\" i], input[name*=\"email\" i]");
+      if (inp) return inp;
+    }
+    return null;
+  }
+
+  function showRegError(msg){
+    var msgBox = document.getElementById("regMsg");
+    if (msgBox) {
+      msgBox.style.color = "#dc2626";
+      msgBox.textContent = msg;
+    }
+    var inp = getRegEmailInput();
+    if (inp) {
+      if (typeof inp.setCustomValidity === "function") {
+        inp.setCustomValidity(msg);
+        if (typeof inp.reportValidity === "function") inp.reportValidity();
+        setTimeout(function(){ inp.setCustomValidity(""); }, 1800);
+      }
+      if (typeof inp.focus === "function") inp.focus();
+    }
+  }
+
+  // 1. 攔截 fetch 對 /api/auth/send-code 同 /api/auth/register 嘅請求
+  if (typeof window.fetch === "function") {
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      try {
+        var url = typeof input === "string" ? input : (input && input.url) || "";
+        if (/\/api\/auth\/(send-code|register)\b/i.test(url) && init && init.body) {
+          var bodyObj = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
+          var emailVal = (bodyObj && (bodyObj.email || bodyObj.mail)) || "";
+          if (!isValidEmail(emailVal)) {
+            showRegError(ERR_MSG);
+            return Promise.resolve(new Response(JSON.stringify({ error: ERR_MSG }), {
+              status: 400,
+              headers: { "Content-Type": "application/json" }
+            }));
+          }
+        }
+      } catch (e) {}
+      return origFetch(input, init);
+    };
+  }
+
+  // 2. 攔截「傳送驗證碼 / 發送驗證碼 / Send Code」按鈕點擊
+  document.addEventListener("click", function(ev){
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button, input[type=\"button\"], input[type=\"submit\"]") : null;
+    if (!btn) return;
+    var label = String(btn.textContent || btn.value || "").trim();
+    if (!/傳送驗證碼|传送验证码|發送驗證碼|发送验证码|send code/i.test(label)) return;
+    var inp = getRegEmailInput();
+    if (inp && !isValidEmail(inp.value)) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      showRegError(ERR_MSG);
+    }
+  }, true);
+
+  // 3. 攔截註冊表單提交
+  document.addEventListener("submit", function(ev){
+    var form = ev.target;
+    if (!form) return;
+    if (form.querySelector("#loginIdentifier, #loginPassword, #captchaInput")) return;
+    var inp = form.querySelector("#regEmail, input[type=\"email\"], input[name*=\"email\" i], input[id*=\"email\" i]") || getRegEmailInput();
+    if (inp && !isValidEmail(inp.value)) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      showRegError(ERR_MSG);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
