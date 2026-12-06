@@ -6851,5 +6851,80 @@ setInterval(syncViews, 2500);
   setInterval(injectDeleteButtons, 300);
 })();
 </script>
+<script id="__vasRestoreAppSubmittedView">
+(function(){
+  if (window.__vasRestoreAppSubmittedViewDone) return;
+  window.__vasRestoreAppSubmittedViewDone = true;
+
+  function showSubmittedCard(emailText){
+    var existing = document.getElementById("__vasAppSubmittedOverlay");
+    if (existing) existing.remove();
+
+    var overlay = document.createElement("div");
+    overlay.id = "__vasAppSubmittedOverlay";
+    overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;";
+
+    var box = document.createElement("div");
+    box.style.cssText = "background:#ffffff;border-radius:14px;padding:28px 24px;max-width:460px;width:100%;text-align:center;box-shadow:0 16px 40px rgba(0,0,0,0.2);font-family:sans-serif;";
+
+    var badge = document.createElement("div");
+    badge.textContent = "✓";
+    badge.style.cssText = "width:44px;height:44px;line-height:44px;border-radius:999px;background:#dcfce7;color:#16a34a;font-size:22px;font-weight:700;margin:0 auto 12px;";
+
+    var title = document.createElement("h3");
+    title.textContent = "Application Submitted";
+    title.style.cssText = "margin:0 0 8px;font-size:20px;color:#0f172a;";
+
+    var desc = document.createElement("p");
+    desc.textContent = "已成功申請 (Application Completed & Email Alert Triggered!)";
+    desc.style.cssText = "margin:0 0 14px;font-size:14px;color:#334155;";
+
+    var info = document.createElement("div");
+    info.textContent = "Destination: " + (emailText || "Applicant") + " | Email Notification: Triggered";
+    info.style.cssText = "background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:12px;color:#475569;margin-bottom:18px;word-break:break-all;";
+
+    var backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.textContent = "返回申請頁面 (Back to Application)";
+    backBtn.style.cssText = "padding:9px 16px;border-radius:8px;border:none;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;cursor:pointer;";
+    backBtn.onclick = function(){
+      overlay.remove();
+    };
+
+    box.appendChild(badge);
+    box.appendChild(title);
+    box.appendChild(desc);
+    box.appendChild(info);
+    box.appendChild(backBtn);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+  }
+
+  function guessApplicantEmail(){
+    var inputs = Array.prototype.slice.call(document.querySelectorAll("input, select, span, div"));
+    for (var i = 0; i < inputs.length; i++){
+      var v = (inputs[i].value || "").trim();
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return v;
+    }
+    var m = (document.body.innerText || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    return m ? m[0] : "";
+  }
+
+  if (typeof window.fetch === "function"){
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var method = (init && init.method) ? String(init.method).toUpperCase() : "GET";
+      return origFetch(input, init).then(function(res){
+        if (res.ok && /\/api\/applications/i.test(url) && method === "POST"){
+          var em = guessApplicantEmail();
+          setTimeout(function(){ showSubmittedCard(em); }, 120);
+        }
+        return res;
+      });
+    };
+  }
+})();
+</script>
 </body>
 </html>
