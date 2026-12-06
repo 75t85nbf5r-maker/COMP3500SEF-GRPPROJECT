@@ -7226,5 +7226,31 @@ setInterval(syncViews, 2500);
   setInterval(cleanTitleAndSyncEmail, 250);
 })();
 </script>
+<script id="__vasStripAdminCardEmailNodes">
+(function(){
+  if (window.__vasStripAdminCardEmailNodesDone) return;
+  window.__vasStripAdminCardEmailNodesDone = true;
+
+  function cleanAdminTextNodes(){
+    var root = document.getElementById("admin-app-list");
+    if (!root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    var node;
+    while ((node = walker.nextNode())){
+      var v = String(node.nodeValue || "");
+      if (/@/.test(v)){
+        var next = v
+          .replace(/\s*\([^)]*@[^)]*\)\s*/g, "")
+          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
+          .replace(/\s*\(\s*\)\s*/g, "");
+        if (next !== v) node.nodeValue = next;
+      }
+    }
+  }
+
+  cleanAdminTextNodes();
+  setInterval(cleanAdminTextNodes, 150);
+})();
+</script>
 </body>
 </html>
