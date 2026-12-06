@@ -5906,13 +5906,43 @@ setInterval(syncViews, 2500);
   setInterval(hideTopRing, 300);
 })();
 </script>
-<script id="__vasRequireEmailAtV2">
+<script id="__vasRequireEmailAtI18n">
 (function(){
-  if (window.__vasRequireEmailAtV2Done) return;
-  window.__vasRequireEmailAtV2Done = true;
+  if (window.__vasRequireEmailAtI18nDone) return;
+  window.__vasRequireEmailAtI18nDone = true;
 
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  var ERR_MSG = "郵箱必須包含 @ 並為有效格式（例如 name@example.com）。";
+  var MSG_DICT = {
+    en: "Email must contain @ and be a valid format (e.g. name@example.com).",
+    "zh-hk": "郵箱必須包含 @ 並為有效格式（例如 name@example.com）。",
+    "zh-cn": "邮箱必须包含 @ 并为有效格式（例如 name@example.com）。"
+  };
+
+  function detectLang(){
+    var g = (typeof currentLang !== "undefined" && currentLang) || window.currentLang || localStorage.getItem("vas_lang") || localStorage.getItem("lang") || "";
+    var gs = String(g).toLowerCase();
+    if (/简|简体|simplified|zh-cn|cn/.test(gs)) return "zh-cn";
+    if (/繁|繁体|traditional|zh-hk|zh-tw|hk|tw/.test(gs)) return "zh-hk";
+    if (/^en/.test(gs)) return "en";
+
+    var sel = document.querySelector("select[id*=\"lang\" i], select[name*=\"lang\" i], #languageSelect, #langSelect");
+    if (sel) {
+      var v = ((sel.value || "") + " " + ((sel.options && sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].textContent) || "")).toLowerCase();
+      if (/简|简体|simplified|zh-cn|cn/.test(v)) return "zh-cn";
+      if (/繁|繁体|traditional|zh-hk|zh-tw|hk|tw/.test(v)) return "zh-hk";
+      if (/en|english/.test(v)) return "en";
+    }
+
+    var topTxt = ((document.querySelector("header, nav, .topbar, .navbar") || document.body).innerText || "").slice(0, 600);
+    if (/简体中文/.test(topTxt) && !/繁體中文/.test(topTxt)) return "zh-cn";
+    if (/繁體中文/.test(topTxt) && !/简体中文/.test(topTxt)) return "zh-hk";
+    return "en";
+  }
+
+  function getErrMsg(){
+    var lang = detectLang();
+    return MSG_DICT[lang] || MSG_DICT.en;
+  }
 
   function isValidEmail(val){
     var s = String(val || "").trim();
@@ -5930,24 +5960,34 @@ setInterval(syncViews, 2500);
     return null;
   }
 
-  function showRegError(msg){
+  function showRegError(){
+    var msg = getErrMsg();
     var msgBox = document.getElementById("regMsg");
     if (msgBox) {
       msgBox.style.color = "#dc2626";
       msgBox.textContent = msg;
+      msgBox.setAttribute("data-vas-email-err", "1");
     }
     var inp = getRegEmailInput();
-    if (inp) {
-      if (typeof inp.setCustomValidity === "function") {
-        inp.setCustomValidity(msg);
-        if (typeof inp.reportValidity === "function") inp.reportValidity();
-        setTimeout(function(){ inp.setCustomValidity(""); }, 1800);
-      }
-      if (typeof inp.focus === "function") inp.focus();
+    if (inp && typeof inp.setCustomValidity === "function") {
+      inp.setCustomValidity("");
+    }
+    if (inp && typeof inp.focus === "function") inp.focus();
+  }
+
+  // 如果紅色錯誤已經顯示，切換語言時自動同步更新提示文字
+  function syncShownErrLang(){
+    var msgBox = document.getElementById("regMsg");
+    if (!msgBox) return;
+    var cur = (msgBox.textContent || "").trim();
+    var isKnownErr = msgBox.getAttribute("data-vas-email-err") === "1" ||
+      cur === MSG_DICT.en || cur === MSG_DICT["zh-hk"] || cur === MSG_DICT["zh-cn"];
+    if (isKnownErr) {
+      msgBox.style.color = "#dc2626";
+      msgBox.textContent = getErrMsg();
     }
   }
 
-  // 1. 攔截 fetch 對 /api/auth/send-code 同 /api/auth/register 嘅請求
   if (typeof window.fetch === "function") {
     var origFetch = window.fetch.bind(window);
     window.fetch = function(input, init){
@@ -5957,8 +5997,8 @@ setInterval(syncViews, 2500);
           var bodyObj = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
           var emailVal = (bodyObj && (bodyObj.email || bodyObj.mail)) || "";
           if (!isValidEmail(emailVal)) {
-            showRegError(ERR_MSG);
-            return Promise.resolve(new Response(JSON.stringify({ error: ERR_MSG }), {
+            showRegError();
+            return Promise.resolve(new Response(JSON.stringify({ error: getErrMsg() }), {
               status: 400,
               headers: { "Content-Type": "application/json" }
             }));
@@ -5969,21 +6009,29 @@ setInterval(syncViews, 2500);
     };
   }
 
-  // 2. 攔截「傳送驗證碼 / 發送驗證碼 / Send Code」按鈕點擊
   document.addEventListener("click", function(ev){
     var btn = ev.target && ev.target.closest ? ev.target.closest("button, input[type=\"button\"], input[type=\"submit\"]") : null;
-    if (!btn) return;
-    var label = String(btn.textContent || btn.value || "").trim();
-    if (!/傳送驗證碼|传送验证码|發送驗證碼|发送验证码|send code/i.test(label)) return;
-    var inp = getRegEmailInput();
-    if (inp && !isValidEmail(inp.value)) {
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-      showRegError(ERR_MSG);
+    if (btn) {
+      var label = String(btn.textContent || btn.value || "").trim();
+      if (/傳送驗證碼|传送验证码|發送驗證碼|发送验证码|send code/i.test(label)) {
+        var inp = getRegEmailInput();
+        if (inp && !isValidEmail(inp.value)) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          showRegError();
+          return;
+        }
+      }
     }
+    setTimeout(syncShownErrLang, 40);
+    setTimeout(syncShownErrLang, 160);
   }, true);
 
-  // 3. 攔截註冊表單提交
+  document.addEventListener("change", function(){
+    setTimeout(syncShownErrLang, 40);
+    setTimeout(syncShownErrLang, 160);
+  }, true);
+
   document.addEventListener("submit", function(ev){
     var form = ev.target;
     if (!form) return;
@@ -5992,9 +6040,11 @@ setInterval(syncViews, 2500);
     if (inp && !isValidEmail(inp.value)) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      showRegError(ERR_MSG);
+      showRegError();
     }
   }, true);
+
+  setInterval(syncShownErrLang, 300);
 })();
 </script>
 </body>
