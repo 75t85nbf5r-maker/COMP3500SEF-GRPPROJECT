@@ -635,6 +635,45 @@ body.vas-is-admin [id*="completed-cases"] {
   display: none !important;
 }
 </style>
+<style id="__vasPwEyeCss">
+.vas-pw-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.vas-pw-wrap > input {
+  width: 100%;
+  padding-right: 40px !important;
+  box-sizing: border-box;
+}
+.vas-pw-eye-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  margin: 0;
+  cursor: pointer;
+  color: #4b5563;
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+.vas-pw-eye-btn:hover {
+  color: #111827;
+}
+</style>
+<style id="__vasHideOfficerReviewCss">
+.vas-hidden-for-student {
+  display: none !important;
+}
+</style>
 </head>
 <body>
 <header class="navbar">
@@ -6230,6 +6269,173 @@ setInterval(syncViews, 2500);
   document.addEventListener("click", function(){ setTimeout(ensureHintEl, 50); }, true);
   document.addEventListener("change", function(){ setTimeout(ensureHintEl, 50); }, true);
   setInterval(ensureHintEl, 300);
+})();
+</script>
+<script id="__vasPwEyeJs">
+(function(){
+  if (window.__vasPwEyeDone) return;
+  window.__vasPwEyeDone = true;
+
+  function attachEyeButtons(){
+    var inputs = Array.prototype.slice.call(document.querySelectorAll("input[type=\"password\"], input[data-vas-pw-input=\"1\"]"));
+    inputs.forEach(function(inp){
+      if (inp.getAttribute("data-vas-pw-ready") === "1") return;
+      inp.setAttribute("data-vas-pw-ready", "1");
+      inp.setAttribute("data-vas-pw-input", "1");
+
+      var parent = inp.parentNode;
+      if (!parent) return;
+      var wrap = document.createElement("div");
+      wrap.className = "vas-pw-wrap";
+      parent.insertBefore(wrap, inp);
+      wrap.appendChild(inp);
+
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vas-pw-eye-btn";
+      btn.setAttribute("aria-label", "Toggle password visibility");
+      btn.setAttribute("title", "Show / Hide password");
+      btn.textContent = "👁";
+
+      btn.addEventListener("click", function(ev){
+        ev.preventDefault();
+        ev.stopPropagation();
+        var isHidden = inp.type === "password";
+        inp.type = isHidden ? "text" : "password";
+        btn.textContent = isHidden ? "🙈" : "👁";
+      });
+
+      wrap.appendChild(btn);
+    });
+  }
+
+  attachEyeButtons();
+  if (document.body && window.MutationObserver) {
+    var t = null;
+    new MutationObserver(function(){
+      if (t) return;
+      t = setTimeout(function(){
+        t = null;
+        attachEyeButtons();
+      }, 40);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(attachEyeButtons, 400);
+})();
+</script>
+<script id="__vasShowRegisterApiError">
+(function(){
+  if (window.__vasShowRegisterApiErrorDone) return;
+  window.__vasShowRegisterApiErrorDone = true;
+  if (typeof window.fetch !== "function") return;
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init){
+    return origFetch(input, init).then(function(res){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      if (/\/api\/auth\/register\b/i.test(url) && !res.ok) {
+        res.clone().text().then(function(txt){
+          var msg = txt;
+          try { var j = JSON.parse(txt); msg = j.error || j.message || txt; } catch(e) {}
+          var box = document.getElementById("regMsg");
+          if (box) {
+            box.style.color = "#dc2626";
+            box.textContent = "[" + res.status + "] " + (msg || "Registration failed.");
+          }
+        });
+      }
+      return res;
+    });
+  };
+})();
+</script>
+<script id="__vasHideOfficerReviewJs">
+(function(){
+  if (window.__vasHideOfficerReviewDone) return;
+  window.__vasHideOfficerReviewDone = true;
+
+  function isOfficerOrAdmin(){
+    var u = window.currentUser || window.__currentUser || window.loggedInUser || null;
+    if (!u) {
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i) || "";
+          if (/user|auth|session|role/i.test(k)) {
+            var raw = localStorage.getItem(k);
+            if (raw && raw.charAt(0) === "{") {
+              var parsed = JSON.parse(raw);
+              if (parsed && parsed.role) { u = parsed; break; }
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    var role = String((u && u.role) || "").toLowerCase();
+    if (/admin|officer|staff|immigration/.test(role)) return true;
+    if (document.getElementById("vas-admin-portal")) return true;
+    var bodyTxt = document.body ? (document.body.innerText || "") : "";
+    if (/Immigration Officer \/ Admin Review Dashboard|入境處人員 \/ 管理員審核儀表板|入境处人员 \/ 管理员审核仪表板/.test(bodyTxt)) return true;
+    return false;
+  }
+
+  function setHidden(el, hide){
+    if (!el || el === document.body || el === document.documentElement) return;
+    if (hide) {
+      el.classList.add("vas-hidden-for-student");
+      el.style.setProperty("display", "none", "important");
+    } else {
+      el.classList.remove("vas-hidden-for-student");
+      if (el.style.display === "none") el.style.removeProperty("display");
+    }
+  }
+
+  function syncOfficerReviewVisibility(){
+    var privileged = isOfficerOrAdmin();
+    var allEls = Array.prototype.slice.call(document.querySelectorAll("th, td, div, section, button, select, input"));
+    var targets = [];
+
+    allEls.forEach(function(el){
+      var txt = String(el.textContent || "");
+      var hasBtn = !!Array.prototype.slice.call(el.querySelectorAll("button")).find(function(b){
+        return /update\s*&\s*email/i.test(b.textContent || "");
+      });
+      if (/Officer Review\s*\(Auto-Triggers Email\)/i.test(txt) && (el.tagName === "TH" || el.tagName === "TD" || (hasBtn && txt.length < 350))) {
+        targets.push(el);
+      }
+      if (hasBtn && /Reject reason/i.test(txt) && txt.length < 250 && (el.tagName === "TD" || el.tagName === "DIV")) {
+        targets.push(el);
+      }
+    });
+
+    targets.forEach(function(el){
+      if (el.tagName === "TH" || el.tagName === "TD") {
+        var cell = el;
+        var table = cell.closest("table");
+        if (table) {
+          var colIdx = Array.prototype.slice.call(cell.parentNode.children).indexOf(cell);
+          if (colIdx >= 0) {
+            Array.prototype.slice.call(table.rows).forEach(function(row){
+              if (row.cells[colIdx]) setHidden(row.cells[colIdx], !privileged);
+            });
+            return;
+          }
+        }
+      }
+      setHidden(el, !privileged);
+    });
+  }
+
+  syncOfficerReviewVisibility();
+  if (document.body && window.MutationObserver) {
+    var timer = null;
+    new MutationObserver(function(){
+      if (timer) return;
+      timer = setTimeout(function(){
+        timer = null;
+        syncOfficerReviewVisibility();
+      }, 40);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(syncOfficerReviewVisibility, 300);
 })();
 </script>
 </body>
