@@ -7531,5 +7531,103 @@ setInterval(syncViews, 2500);
   obs.observe(document.documentElement || document.body, { childList: true, subtree: true });
 })();
 </script>
+<script id="__vasFixStudentRemarkDisplay">
+(function(){
+  if (window.__vasFixStudentRemarkDisplayDone) return;
+  window.__vasFixStudentRemarkDisplayDone = true;
+
+  var STORAGE_KEY = "__vas_officer_remarks_v1";
+  var remarksByKey = {};
+  try {
+    remarksByKey = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+  } catch(e) { remarksByKey = {}; }
+
+  var pendingRemark = "";
+  var pendingStatus = "";
+
+  function saveRemarks(){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(remarksByKey)); } catch(e) {}
+  }
+
+  function getCardKey(el){
+    var card = el && el.closest ? el.closest(".card, .application-card, [class*=\"card\"], tr, .item") : null;
+    var txt = (card ? card.innerText : (document.body && document.body.innerText)) || "";
+    var em = txt.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    return em ? em[0].toLowerCase() : "default";
+  }
+
+  document.addEventListener("input", function(e){
+    var el = e.target;
+    if (!el) return;
+    var ph = String(el.getAttribute("placeholder") || "");
+    var nm = String(el.getAttribute("name") || "");
+    if (/remark|備注|註/i.test(ph + " " + nm)){
+      pendingRemark = String(el.value || "").trim();
+      var k = getCardKey(el);
+      if (pendingRemark) { remarksByKey[k] = pendingRemark; saveRemarks(); }
+    }
+  }, true);
+
+  document.addEventListener("change", function(e){
+    var el = e.target;
+    if (!el) return;
+    var ph = String(el.getAttribute("placeholder") || "");
+    var nm = String(el.getAttribute("name") || "");
+    if (/remark|備注|註/i.test(ph + " " + nm)){
+      pendingRemark = String(el.value || "").trim();
+      var k = getCardKey(el);
+      if (pendingRemark) { remarksByKey[k] = pendingRemark; saveRemarks(); }
+    } else if (el.tagName === "SELECT"){
+      var v = String(el.value || "").trim();
+      if (/^(pending|approved|rejected)$/i.test(v)) pendingStatus = v;
+    }
+  }, true);
+
+  document.addEventListener("click", function(ev){
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button, input[type=\"submit\"]") : null;
+    if (!btn) return;
+    var btxt = String(btn.textContent || btn.value || "").trim();
+    if (/update status|更新狀態/i.test(btxt)){
+      var card = btn.closest ? btn.closest(".card, .application-card, [class*=\"card\"], tr, .item") : document;
+      var remInput = card ? card.querySelector("input[placeholder*=\"Remark\" i], input[name*=\"remark\" i], textarea[placeholder*=\"Remark\" i]") : null;
+      var val = remInput ? String(remInput.value || "").trim() : pendingRemark;
+      if (!val) val = pendingRemark;
+      var k = getCardKey(btn);
+      if (val){
+        remarksByKey[k] = val;
+        remarksByKey["__latest__"] = val;
+        saveRemarks();
+      }
+      setTimeout(function(){
+        if (remInput && val && !remInput.value) remInput.value = val;
+      }, 120);
+    }
+  }, true);
+
+  function renderStudentStatusWithRemark(){
+    var remark = remarksByKey["__latest__"] || "";
+    var bodyTxt = (document.body && document.body.innerText) || "";
+    var emMatch = bodyTxt.match(/Logged in as[^\n]*?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i) || bodyTxt.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    var emailKey = emMatch ? (emMatch[1] || emMatch[0]).toLowerCase() : "";
+    if (emailKey && remarksByKey[emailKey]) remark = remarksByKey[emailKey];
+    if (!remark) return;
+
+    var nodes = Array.prototype.slice.call(document.querySelectorAll("div, p, span, strong, td"));
+    nodes.forEach(function(el){
+      if (el.children && el.children.length > 2) return;
+      var raw = String(el.textContent || "").trim();
+      if (/^Rejected(\s*\[Locked\])?$/i.test(raw) && raw.indexOf("[" + remark + "]") === -1){
+        var lockedMatch = raw.match(/\[Locked\]/i);
+        var suffix = lockedMatch ? " [Locked]" : "";
+        el.textContent = "Rejected [" + remark + "]" + suffix;
+      }
+    });
+  }
+
+  renderStudentStatusWithRemark();
+  var obs = new MutationObserver(renderStudentStatusWithRemark);
+  obs.observe(document.documentElement || document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
