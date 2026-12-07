@@ -7385,14 +7385,14 @@ setInterval(syncViews, 2500);
   observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
 })();
 </script>
-<script id="__vasKeepUploadedDocsVisible">
+<script id="__vasSyncPassportUploadToBackend">
 (function(){
-  if (window.__vasKeepUploadedDocsVisibleDone) return;
-  window.__vasKeepUploadedDocsVisibleDone = true;
+  if (window.__vasSyncPassportUploadToBackendDone) return;
+  window.__vasSyncPassportUploadToBackendDone = true;
 
-  var savedUploads = [];
-  var pendingDocType = "Passport";
-  var pendingFileName = "";
+  var lastFile = null;
+  var lastDocType = "Passport";
+  var uploadedRecords = [];
 
   function findDocsTableBody(){
     var tables = Array.prototype.slice.call(document.querySelectorAll("table"));
@@ -7405,34 +7405,26 @@ setInterval(syncViews, 2500);
     return null;
   }
 
-  function getCurrentDocAppLabel(){
+  function getSelectedAppInfo(){
     var sel = document.getElementById("docAppId");
-    if (sel && sel.options && sel.selectedIndex >= 0){
-      var txt = String(sel.options[sel.selectedIndex].text || "").trim();
-      if (txt && !/no application under|select application/i.test(txt)) return txt;
-    }
-    var m = (document.body && document.body.innerText || "").match(/Logged in as[^\n]*?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i);
-    return (m && m[1]) ? m[1].trim() : "Application";
+    var appId = sel ? String(sel.value || "").trim() : "";
+    var label = (sel && sel.options && sel.selectedIndex >= 0) ? String(sel.options[sel.selectedIndex].text || "").trim() : "Application";
+    return { appId: appId, label: label };
   }
 
-  function renderSavedUploads(){
-    if (!savedUploads.length) return;
+  function renderTableRows(){
+    if (!uploadedRecords.length) return;
     var tbody = findDocsTableBody();
     if (!tbody) return;
-
-    var existingText = tbody.textContent || "";
-    if (/未有上傳任何檔案|No documents uploaded/i.test(existingText)){
+    if (/未有上傳任何檔案|No documents uploaded/i.test(tbody.textContent || "")){
       tbody.innerHTML = "";
-      existingText = "";
     }
-
-    savedUploads.forEach(function(item){
-      if ((tbody.textContent || "").indexOf(item.fileName) === -1){
+    uploadedRecords.forEach(function(rec){
+      if ((tbody.textContent || "").indexOf(rec.fileName) === -1){
         var tr = document.createElement("tr");
-        tr.setAttribute("data-vas-uploaded-doc", "1");
-        tr.innerHTML = "<td>" + item.appLabel + "</td>" +
-          "<td>" + item.docType + "</td>" +
-          "<td>" + item.fileName + "</td>" +
+        tr.innerHTML = "<td>" + rec.label + "</td>" +
+          "<td>" + rec.docType + "</td>" +
+          "<td>" + rec.fileName + "</td>" +
           "<td>Uploaded</td>" +
           "<td>-</td>";
         tbody.appendChild(tr);
@@ -7444,41 +7436,98 @@ setInterval(syncViews, 2500);
     var el = e.target;
     if (!el) return;
     if (el.type === "file" && el.files && el.files[0]){
-      pendingFileName = el.files[0].name;
+      lastFile = el.files[0];
     } else if (el.tagName === "SELECT" && el.id !== "docAppId" && el.id !== "appUserId"){
       var v = String(el.value || "").trim();
-      if (v) pendingDocType = v;
+      if (v) lastDocType = v;
     }
   }, true);
 
-  document.addEventListener("click", function(ev){
-    var btn = ev.target && ev.target.closest ? ev.target.closest("button, input[type=\"submit\"]") : null;
-    if (!btn) return;
-    var lbl = (btn.textContent || btn.value || "").toLowerCase();
-    if ((/upload|上傳/i.test(lbl)) && !/submit application|提交申請/i.test(lbl)){
-      var fileInputs = Array.prototype.slice.call(document.querySelectorAll("input[type=\"file\"]"));
-      var fname = pendingFileName;
-      for (var i = fileInputs.length - 1; i >= 0; i--){
-        if (fileInputs[i].files && fileInputs[i].files[0]){
-          fname = fileInputs[i].files[0].name;
-          break;
+  // 攔截上傳請求，確保帶上 docType 同 applicationId，並記錄成功上傳嘅檔案
+  if (typeof window.fetch === "function"){
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var method = (init && init.method) ? String(init.method).toUpperCase() : "GET";
+      var info = getSelectedAppInfo();
+
+      if (/\/api\/(documents|uploads|applications)/i.test(url) && (method === "POST" || method === "PUT" || method === "PATCH")){
+        if (init && typeof FormData !== "undefined" && init.body instanceof FormData){
+          if (!init.body.has("docType") && !init.body.has("documentType") && !init.body.has("type")){
+            init.body.append("docType", lastDocType || "Passport");
+          }
+          if (info.appId && info.appId !== "current-app" && !init.body.has("applicationId") && !init.body.has("appId")){
+            init.body.append("applicationId", info.appId);
+          }
         }
       }
-      var appLabel = getCurrentDocAppLabel();
-      if (fname){
-        if (!savedUploads.some(function(x){ return x.fileName === fname && x.appLabel === appLabel; })){
-          savedUploads.push({ appLabel: appLabel, docType: pendingDocType || "Passport", fileName: fname });
+
+      return origFetch(input, init).then(function(res){
+        if (/\/api\/(documents|uploads)/i.test(url) && method === "POST" && res.ok){
+          var fname = (lastFile && lastFile.name) || "passport_upload.jpg";
+          if (!uploadedRecords.some(function(x){ return x.fileName === fname; })){
+            uploadedRecords.push({ label: info.label, docType: lastDocType || "Passport", fileName: fname });
+          }
+          setTimeout(renderTableRows, 150);
+          setTimeout(renderTableRows, 600);
         }
-        setTimeout(renderSavedUploads, 150);
-        setTimeout(renderSavedUploads, 500);
-        setTimeout(renderSavedUploads, 1200);
-      }
-    }
-  }, true);
+        return res;
+      });
+    };
+  }
 
   var obs = new MutationObserver(function(){
-    if (savedUploads.length) renderSavedUploads();
+    if (uploadedRecords.length) renderTableRows();
   });
+  obs.observe(document.documentElement || document.body, { childList: true, subtree: true });
+})();
+</script>
+<script id="__vasRemoveAdminDocTypeBtn">
+(function(){
+  if (window.__vasRemoveAdminDocTypeBtnDone) return;
+  window.__vasRemoveAdminDocTypeBtnDone = true;
+
+  function isAdminContext(){
+    var txt = (document.body && document.body.innerText) || "";
+    return /Admin Review Dashboard|審核儀表板|Signed in as admin|已登入為 admin|View Documents|Open Application/i.test(txt);
+  }
+
+  function hideAdminDocTypeButtons(){
+    if (!isAdminContext()) return;
+    var targets = Array.prototype.slice.call(document.querySelectorAll("button, [role=\"button\"], input[type=\"button\"], input[type=\"submit\"], a.btn, .btn"));
+    targets.forEach(function(el){
+      if (el.closest && el.closest("#docAppId")) return;
+      var label = String((el.textContent || el.value || el.getAttribute("aria-label") || "")).trim();
+      if (/^document type$/i.test(label) || /\bdocument type\b/i.test(label)){
+        el.style.setProperty("display", "none", "important");
+        el.setAttribute("hidden", "hidden");
+      }
+    });
+  }
+
+  hideAdminDocTypeButtons();
+  var obs = new MutationObserver(hideAdminDocTypeButtons);
+  obs.observe(document.documentElement || document.body, { childList: true, subtree: true });
+})();
+</script>
+<script id="__vasRemoveViewDocumentsBtn">
+(function(){
+  if (window.__vasRemoveViewDocumentsBtnDone) return;
+  window.__vasRemoveViewDocumentsBtnDone = true;
+
+  function removeViewDocsButtons(){
+    var btns = Array.prototype.slice.call(document.querySelectorAll("button, [role=\"button\"], input[type=\"button\"], a.btn, .btn"));
+    btns.forEach(function(el){
+      var txt = String((el.textContent || el.value || el.getAttribute("aria-label") || "")).trim();
+      if (/^view documents?(\s*\(\d+\))?$/i.test(txt) || /^檢視文件(\s*\(\d+\))?$/i.test(txt)){
+        if (el.parentNode) el.parentNode.removeChild(el);
+        else el.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  removeViewDocsButtons();
+  var obs = new MutationObserver(removeViewDocsButtons);
   obs.observe(document.documentElement || document.body, { childList: true, subtree: true });
 })();
 </script>
