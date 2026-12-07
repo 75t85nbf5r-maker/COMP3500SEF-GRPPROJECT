@@ -7385,5 +7385,102 @@ setInterval(syncViews, 2500);
   observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
 })();
 </script>
+<script id="__vasKeepUploadedDocsVisible">
+(function(){
+  if (window.__vasKeepUploadedDocsVisibleDone) return;
+  window.__vasKeepUploadedDocsVisibleDone = true;
+
+  var savedUploads = [];
+  var pendingDocType = "Passport";
+  var pendingFileName = "";
+
+  function findDocsTableBody(){
+    var tables = Array.prototype.slice.call(document.querySelectorAll("table"));
+    for (var i = 0; i < tables.length; i++){
+      var t = tables[i].textContent || "";
+      if (/已上傳檔案|Uploaded File|文件類別|Document Type|核實狀態|Verification/i.test(t)){
+        return tables[i].querySelector("tbody") || tables[i];
+      }
+    }
+    return null;
+  }
+
+  function getCurrentDocAppLabel(){
+    var sel = document.getElementById("docAppId");
+    if (sel && sel.options && sel.selectedIndex >= 0){
+      var txt = String(sel.options[sel.selectedIndex].text || "").trim();
+      if (txt && !/no application under|select application/i.test(txt)) return txt;
+    }
+    var m = (document.body && document.body.innerText || "").match(/Logged in as[^\n]*?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i);
+    return (m && m[1]) ? m[1].trim() : "Application";
+  }
+
+  function renderSavedUploads(){
+    if (!savedUploads.length) return;
+    var tbody = findDocsTableBody();
+    if (!tbody) return;
+
+    var existingText = tbody.textContent || "";
+    if (/未有上傳任何檔案|No documents uploaded/i.test(existingText)){
+      tbody.innerHTML = "";
+      existingText = "";
+    }
+
+    savedUploads.forEach(function(item){
+      if ((tbody.textContent || "").indexOf(item.fileName) === -1){
+        var tr = document.createElement("tr");
+        tr.setAttribute("data-vas-uploaded-doc", "1");
+        tr.innerHTML = "<td>" + item.appLabel + "</td>" +
+          "<td>" + item.docType + "</td>" +
+          "<td>" + item.fileName + "</td>" +
+          "<td>Uploaded</td>" +
+          "<td>-</td>";
+        tbody.appendChild(tr);
+      }
+    });
+  }
+
+  document.addEventListener("change", function(e){
+    var el = e.target;
+    if (!el) return;
+    if (el.type === "file" && el.files && el.files[0]){
+      pendingFileName = el.files[0].name;
+    } else if (el.tagName === "SELECT" && el.id !== "docAppId" && el.id !== "appUserId"){
+      var v = String(el.value || "").trim();
+      if (v) pendingDocType = v;
+    }
+  }, true);
+
+  document.addEventListener("click", function(ev){
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button, input[type=\"submit\"]") : null;
+    if (!btn) return;
+    var lbl = (btn.textContent || btn.value || "").toLowerCase();
+    if ((/upload|上傳/i.test(lbl)) && !/submit application|提交申請/i.test(lbl)){
+      var fileInputs = Array.prototype.slice.call(document.querySelectorAll("input[type=\"file\"]"));
+      var fname = pendingFileName;
+      for (var i = fileInputs.length - 1; i >= 0; i--){
+        if (fileInputs[i].files && fileInputs[i].files[0]){
+          fname = fileInputs[i].files[0].name;
+          break;
+        }
+      }
+      var appLabel = getCurrentDocAppLabel();
+      if (fname){
+        if (!savedUploads.some(function(x){ return x.fileName === fname && x.appLabel === appLabel; })){
+          savedUploads.push({ appLabel: appLabel, docType: pendingDocType || "Passport", fileName: fname });
+        }
+        setTimeout(renderSavedUploads, 150);
+        setTimeout(renderSavedUploads, 500);
+        setTimeout(renderSavedUploads, 1200);
+      }
+    }
+  }, true);
+
+  var obs = new MutationObserver(function(){
+    if (savedUploads.length) renderSavedUploads();
+  });
+  obs.observe(document.documentElement || document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
