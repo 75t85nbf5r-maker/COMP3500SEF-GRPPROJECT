@@ -7252,5 +7252,138 @@ setInterval(syncViews, 2500);
   setInterval(cleanAdminTextNodes, 150);
 })();
 </script>
+<script id="__vasFixDocSelectNoTugOfWar">
+(function(){
+  if (window.__vasFixDocSelectNoTugOfWarDone) return;
+  window.__vasFixDocSelectNoTugOfWarDone = true;
+
+  var targetOptions = [];
+  var lastEmail = "";
+  var lastCountry = "";
+  var isApplying = false;
+
+  function getEmail(){
+    var txt = (document.body && document.body.innerText) || "";
+    var m = txt.match(/Logged in as[^\n]*?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i);
+    if (m && m[1]) return m[1].trim();
+    var sel = document.getElementById("appUserId");
+    if (sel && sel.options && sel.selectedIndex >= 0){
+      var mm = String(sel.options[sel.selectedIndex].text || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+      if (mm && mm[0]) return mm[0].trim();
+    }
+    return lastEmail;
+  }
+
+  function getCountry(){
+    var cSel = document.getElementById("targetCountry") || document.getElementById("destinationCountry") || document.getElementById("country");
+    if (cSel && cSel.options && cSel.selectedIndex >= 0){
+      var opt = cSel.options[cSel.selectedIndex];
+      var t = String((opt && opt.text) || cSel.value || "").trim();
+      if (t) return t;
+    }
+    return lastCountry;
+  }
+
+  function syncSelectElement(keepSelected){
+    if (isApplying || !targetOptions.length) return;
+    var sel = document.getElementById("docAppId");
+    if (!sel) return;
+    var firstTxt = (sel.options && sel.options[0]) ? String(sel.options[0].text || "") : "";
+    var needsFix = sel.options.length !== targetOptions.length || /no application under|select application/i.test(firstTxt);
+    if (!needsFix) return;
+
+    isApplying = true;
+    try {
+      var prevVal = sel.value;
+      sel.disabled = false;
+      sel.removeAttribute("disabled");
+      sel.innerHTML = "";
+      targetOptions.forEach(function(item){
+        var op = document.createElement("option");
+        op.value = item.value;
+        op.textContent = item.label;
+        sel.appendChild(op);
+      });
+      var validPrev = targetOptions.some(function(x){ return x.value === prevVal; });
+      sel.value = (keepSelected && validPrev) ? prevVal : targetOptions[0].value;
+    } finally {
+      setTimeout(function(){ isApplying = false; }, 0);
+    }
+  }
+
+  function setTargetFromApps(apps, countryHint, emailHint){
+    var em = emailHint || getEmail() || lastEmail || "Applicant";
+    var ct = countryHint || getCountry() || lastCountry || "";
+    var nextList = [];
+    if (Array.isArray(apps) && apps.length){
+      apps.forEach(function(a, i){
+        var val = String(a._id || a.id || ("app-" + i));
+        var aEm = a.email || (a.userInfo && a.userInfo.email) || em;
+        var aCt = a.destinationCountry || a.country || (i === 0 ? ct : "");
+        nextList.push({ value: val, label: aCt ? (aEm + " (" + aCt + ")") : aEm });
+      });
+    } else if (em || ct) {
+      nextList.push({ value: "current-app", label: ct ? (em + " (" + ct + ")") : em });
+    }
+    if (nextList.length){
+      targetOptions = nextList;
+      syncSelectElement(false);
+    }
+  }
+
+  if (typeof window.fetch === "function"){
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var method = (init && init.method) ? String(init.method).toUpperCase() : "GET";
+      if (/\/api\/applications/i.test(url) && method === "POST"){
+        lastEmail = getEmail() || lastEmail;
+        lastCountry = getCountry() || lastCountry;
+        if (init && typeof init.body === "string"){
+          try {
+            var b = JSON.parse(init.body);
+            if (b.email) lastEmail = String(b.email);
+            if (b.destinationCountry) lastCountry = String(b.destinationCountry);
+            else if (b.country) lastCountry = String(b.country);
+          } catch(e) {}
+        }
+      }
+      return origFetch(input, init).then(function(res){
+        if (/\/api\/applications/i.test(url) && method === "POST" && res.ok){
+          res.clone().text().then(function(txt){
+            try {
+              var parsed = JSON.parse(txt);
+              var created = parsed.application || parsed.data || (parsed._id ? parsed : null);
+              if (created) {
+                setTargetFromApps([created], created.destinationCountry || created.country || lastCountry, created.email || lastEmail);
+              } else {
+                setTargetFromApps([], lastCountry, lastEmail);
+              }
+            } catch(e) {
+              setTargetFromApps([], lastCountry, lastEmail);
+            }
+          });
+        } else if (/\/api\/applications/i.test(url) && method === "GET" && res.ok && targetOptions.length){
+          res.clone().text().then(function(txt){
+            try {
+              var d = JSON.parse(txt);
+              var arr = (d && (d.applications || d.data || (Array.isArray(d) ? d : null))) || [];
+              if (arr.length) setTargetFromApps(arr, lastCountry, lastEmail);
+            } catch(e) {}
+          });
+        }
+        return res;
+      });
+    };
+  }
+
+  var observer = new MutationObserver(function(){
+    if (!isApplying && targetOptions.length){
+      syncSelectElement(true);
+    }
+  });
+  observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
